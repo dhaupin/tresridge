@@ -188,6 +188,15 @@ The root refusals carry both an exit `2` and a refusal code, because they are th
 that is a usage error *and* a named, documented, gated refusal. A host reading `--json` sees
 the code; a host reading only the exit status sees "you did not give me a tree".
 
+`--json` is a contract on EVERY exit path, not only the clean one. A failure emits
+`{ ok: false, exit, error: { code, detail, hints } }` on stdout, so `JSON.parse(stdout)`
+never fails on a run that failed - a CI gate reads the code, not a parse error. `code` is
+the refusal code when the failure is one (`not-a-tree-root`, `empty-tree`), else a usage
+code naming the class: `tree-not-found`, `declaration-not-found`, `packs-not-found`,
+`internal-error`. A declaration that parses but does not validate adds `declarationErrors`
+(a list of shape refusals) and exits `1`; it never dresses a shape defect as a
+`violations[]` row, because `violations` means findings about records.
+
 `doctor --json` emits the summary as data (`{ families, records, edgesInferred, needsDeclaring,
 declaration: { path, edges }, violations, warnings }`) for the same reason `lint --json` exists:
 a host embeds the verdict, and prose is not an interface.

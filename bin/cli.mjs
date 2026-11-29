@@ -3,7 +3,7 @@
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { resolve, isAbsolute, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import { readTree, rootProblem, readerProblem } from '../src/tres.mjs';
 import { lint, validateDeclaration, SCHEMA_VERSION } from '../src/lint.mjs';
 import { inferFrom, diffDeclaration } from '../src/graph.mjs';
@@ -69,6 +69,50 @@ const treeArg = argv[1];
 const flag = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
 const has = (name) => argv.includes(name);
 
+/**
+ * Fail, in whichever channel the caller asked for.
+ *
+ * `--json` printed NOTHING on every failure path: the message went to stderr and
+ * stdout stayed empty, so a host doing `JSON.parse(stdout)` got a parse error where
+ * the spec promises a refusal code (SPEC section 8: "a host reading `--json` sees the
+ * code"). Only success paths were machine-readable, which is backwards for a CI gate.
+ *
+ * The payload carries the same facts the text mode prints - `code`, `detail`, `hints`
+ * - plus `exit`, so a host can branch on one object. `code` is the refusal code when
+ * there is one (`not-a-tree-root`, `empty-tree`), else a usage code naming the class.
+ * The text line still goes to stderr so nothing that greps it today breaks.
+ */
+function fail(code, detail, { exitCode = 2, hints = [] } = {}) {
+  if (has('--json')) {
+    console.log(JSON.stringify({ ok: false, exit: exitCode, error: { code, detail, hints } }, null, 2));
+  }
+  console.error(code ? `tresridge: ${code}: ${detail}` : `tresridge: ${detail}`);
+  for (const h of hints) console.error(`  try: ${h}`);
+  exit(exitCode);
+}
+
+/**
+ * A declaration that parses but does not VALIDATE is exit 1, not 2 (SPEC section 8:
+ * "the declaration is malformed content, which is a finding about what you handed the
+ * tool, not a failure to run"). `--json` reports those findings as data, one row per
+ * defect, so a host gets the same list the DECL lines carry.
+ */
+function failDeclaration(errors) {
+  if (has('--json')) {
+    console.log(JSON.stringify({
+      ok: false,
+      exit: 1,
+      error: { code: 'declaration-invalid', detail: `${errors.length} declaration defect(s)` },
+      // A shape defect is not a vocabulary refusal, so it is NOT dressed as one: no
+      // `violations[]` row with an invented code. It is reported under its own key,
+      // which keeps `violations` meaning "findings about records".
+      declarationErrors: errors,
+    }, null, 2));
+  }
+  for (const e of errors) console.error(`  DECL ${e}`);
+  exit(1);
+}
+
 if (!cmd || cmd === '--help' || cmd === '-h') { console.log(USAGE); exit(cmd ? 0 : 2); }
 
 /**
@@ -115,9 +159,17 @@ if (cmd === 'rules') {
 // tree guard. It is the author-time gate: the same checks `packstruct lint`
 // reports, read from the same loader the run path uses.
 if (cmd === 'lint-packs') {
-  const dirArg = treeArg && !treeArg.startsWith('-') ? treeArg : 'packs/public';
-  const dir = isAbsolute(dirArg) ? dirArg : resolve(process.cwd(), dirArg);
-  if (!existsSync(dir)) { console.error(`tresridge: packs dir not found: ${dirArg}`); exit(2); }
+  // An explicit argument resolves against the CWD (that is what a relative path means);
+  // the DEFAULT resolves against the PACKAGE, because the packs ship inside it. Resolving
+  // the default against the cwd meant `lint-packs` only worked from this repo's root and
+  // failed from a consumer's project with "packs dir not found: packs/public" - even
+  // though the packs were installed at node_modules/tresridge/packs/public.
+  const explicit = treeArg && !treeArg.startsWith('-');
+  const dirArg = explicit ? treeArg : 'packs/public';
+  const dir = isAbsolute(dirArg) ? dirArg
+    : explicit ? resolve(process.cwd(), dirArg)
+      : fileURLToPath(new URL('../packs/public', import.meta.url));
+  if (!existsSync(dir)) fail('packs-not-found', `${dirArg} does not exist`, { hints: [`looked in ${dir}`] });
   const deep = has('--deep');
   const violations = [];
   const warnings = [];
@@ -205,7 +257,7 @@ if (cmd === 'lint-packs') {
 if (!treeArg || treeArg.startsWith('-')) { console.error(USAGE); exit(2); }
 
 const root = resolve(process.cwd(), treeArg);
-if (!existsSync(root)) { console.error(`tresridge: tree not found: ${treeArg}`); exit(2); }
+if (!existsSync(root)) fail('tree-not-found', `${treeArg} does not exist`);
 
 // The declaration default is the tree's OWN relations.json before the cwd's: the
 // declaration is the tree's artifact (SPEC section 1), so `doctor data/` must find
@@ -325,19 +377,14 @@ try {
   // "family" per file), so it is a usage refusal, never a silent pass.
   const tree = readTree(root, { reader });
   const rootErr = rootProblem(tree, root);
-  if (rootErr) {
-    console.error(`tresridge: ${rootErr.code}: ${rootErr.detail}`);
-    for (const h of rootErr.hints) console.error(`  try: ${h}`);
-    exit(2);
-  }
+  if (rootErr) fail(rootErr.code, rootErr.detail, { hints: rootErr.hints });
 
   if (cmd === 'lint') {
-    if (!existsSync(declPath)) { console.error(`tresridge: declaration not found: ${declPath} (run \`tresridge graph\` to draft one)`); exit(2); }
+    if (!existsSync(declPath)) fail('declaration-not-found', `${declPath} does not exist`, { hints: ['run `tresridge graph` to draft one'] });
     const decl = readDeclaration(declPath);
     const declErrors = validateDeclaration(decl, { vocabulary: mergedVocabulary });
     if (declErrors.length) {
-      for (const e of declErrors) console.error(`  DECL ${e}`);
-      exit(1);
+      failDeclaration(declErrors);
     }
     const result = lint(tree, decl, lintOpts);
     if (has('--json')) { console.log(JSON.stringify(result, null, 2)); }
@@ -373,8 +420,7 @@ try {
         // hand-edited declaration turns a named shape refusal into a raw TypeError.
         const knownErrors = validateDeclaration(known, { vocabulary: mergedVocabulary });
         if (knownErrors.length) {
-          for (const e of knownErrors) console.error(`  DECL ${e}`);
-          exit(1);
+          failDeclaration(knownErrors);
         }
         const named = new Set((known.edges || []).map((e) => `${e.family}.${String(e.field).replace(/\[\]/g, '')}`));
         reportable = residue.probable.filter((p) => !named.has(`${p.family}.${p.field}`));
@@ -395,8 +441,36 @@ try {
         }
         exit(added.length || removed.length || changed.length ? 1 : 0);
       }
+    // SPEC section 8: "`graph` writes one" - the verb's product IS the declaration
+    // file. Without `--out` it wrote nothing at all: 96 bytes of summary on stdout and
+    // no draft, so a user ran `tresridge graph data`, saw success, and found no file.
+    //
+    // The default target is the tree's own `relations.json` (the declaration is the
+    // tree's artifact, SPEC section 1). An EXISTING declaration is never overwritten:
+    // that file may be hand-edited - the whole point of `--against` is that a human
+    // decided it - so clobbering it silently would destroy exactly the work the tool
+    // protects. `--out` is the explicit way to choose a path.
+    //
+    // `--json` does NOT write: a machine read is a QUERY, and a query that mutates the
+    // tree it read is a surprise a host cannot see. A host that wants both passes
+    // `--out`. The write belongs to the human on-ramp, which is who the help text's
+    // "(writes a draft)" addresses.
     const out = flag('--out');
-    if (out) writeFileSync(out, JSON.stringify(declaration, null, 2) + '\n');
+    const outPath = out
+      ? (isAbsolute(out) ? out : resolve(process.cwd(), out))
+      : join(root, 'relations.json');
+    // An explicit `--out` always writes. The DEFAULT never overwrites an existing
+    // declaration: that file may be hand-edited, and the whole point of `--against` is
+    // that a human decided it, so clobbering it would destroy the work this tool exists
+    // to protect. The run still succeeds - inference did happen - and says plainly that
+    // nothing was written, because a silent no-op is the defect being fixed here.
+    const exists = !out && existsSync(outPath);
+    const writes = !!out || (!has('--json') && !exists);
+    if (writes) writeFileSync(outPath, JSON.stringify(declaration, null, 2) + '\n');
+    if (exists && !has('--json')) {
+      console.error(`tresridge: ${outPath} already exists - the draft was NOT written`);
+      console.error(`  try: --out <file> to write it elsewhere, or --against ${outPath} to diff the tree against it`);
+    }
     if (has('--json')) { console.log(JSON.stringify({ declaration, residue: { ...residue, probable: reportable } }, null, 2)); }
     else {
       console.log(`tresridge graph: ${tree.families.length} families, ${tree.records.length} records, ${declaration.edges.length} edges inferred`);
@@ -433,8 +507,7 @@ try {
     const decl = readDeclaration(declPath);
     const declErrors = validateDeclaration(decl, { vocabulary: mergedVocabulary });
     if (declErrors.length) {
-      for (const e of declErrors) console.error(`  DECL ${e}`);
-      exit(1);
+      failDeclaration(declErrors);
     }
     const result = lint(tree, decl, lintOpts);
     if (has('--json')) {
@@ -486,6 +559,8 @@ try {
 
   console.error(USAGE); exit(2);
 } catch (err) {
-  console.error(`tresridge: ${err.message}`);
-  exit(2);
+  // A stack overflow used to surface here as a bare `Maximum call stack size exceeded`
+  // under exit 2, naming neither the tree nor the field. The cycle walk is iterative now,
+  // so this is a guard for whatever comes next: name the phase and keep the code.
+  fail('internal-error', err.message);
 }

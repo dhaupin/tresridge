@@ -229,7 +229,14 @@ try {
     // A declaration refusal is printed on stderr (it is a `DECL` line, not a verdict),
     // and the run stops before the lint, so nothing is judged at all.
     check('the refusal names the path and the depth it can read', /ONE dict level/.test(r.err) && /edges\[\]\.meta\.to/.test(r.err), r.err.trim().slice(0, 200));
-    check('the misdeclared path invents no per-record findings', r.out.trim() === '', r.out.slice(0, 120));
+    // `--json` now reports the declaration refusal as data (a host doing
+    // `JSON.parse(stdout)` used to get a parse error where the spec promises a code).
+    // The contract this line guards is unchanged: no per-RECORD findings, because the
+    // run stopped at the declaration.
+    const decl = parseJson(r.out);
+    check('the misdeclared path invents no per-record findings',
+      !!decl && !(decl.violations || []).length && (decl.declarationErrors || []).length > 0,
+      r.out.slice(0, 160));
   }
 
   // --- a value carrying a quote is one value --------------------------------
