@@ -192,8 +192,9 @@ the code; a host reading only the exit status sees "you did not give me a tree".
 `{ ok: false, exit, error: { code, detail, hints } }` on stdout, so `JSON.parse(stdout)`
 never fails on a run that failed - a CI gate reads the code, not a parse error. `code` is
 the refusal code when the failure is one (`not-a-tree-root`, `empty-tree`), else a usage
-code naming the class: `tree-not-found`, `declaration-not-found`, `packs-not-found`,
-`internal-error`. A declaration that parses but does not validate adds `declarationErrors`
+code naming the class: `usage`, `unknown-command`, `tree-not-found`, `declaration-not-found`,
+`declaration-unparseable`, `rules-not-found`, `rules-invalid`, `reader-not-found`,
+`reader-invalid`, `packs-not-found`, `pack-empty`, `flag-value-missing`, `internal-error`. A declaration that parses but does not validate adds `declarationErrors`
 (a list of shape refusals) and exits `1`; it never dresses a shape defect as a
 `violations[]` row, because `violations` means findings about records.
 

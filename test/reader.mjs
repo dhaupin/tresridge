@@ -147,6 +147,13 @@ try {
     const verdict = parseJson(r.out);
     check('a large --json verdict survives a pipe intact', verdict !== null, `${r.out.length} bytes, tail: ${JSON.stringify(r.out.slice(-40))}`);
     check('a large --json verdict keeps every finding', verdict?.violations.length === 900, `${verdict?.violations.length} of 900`);
+    // The payload must be the WHOLE of stdout. `exit()` defers while the pipe drains and
+    // used to return, so the `lint` branch fell through into the dispatch tail and the
+    // verdict was followed by a second JSON document (`unknown command: lint`). Parsing
+    // from the first `{` hid that; a host reading the stream sees two objects.
+    let whole = true;
+    try { JSON.parse(r.out); } catch { whole = false; }
+    check('a large --json verdict is the whole of stdout, with no fall-through after it', whole, JSON.stringify(r.out.slice(-60)));
     expectCode('a large --json verdict keeps its exit code', r, 1);
     check('the large verdict is over the 64KB pipe buffer', r.out.length > 65536, `${r.out.length} bytes`);
   }
