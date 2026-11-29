@@ -164,7 +164,17 @@ export function unparseableText(txt) {
 export function parseTres(file) {
   const txt = readFileSync(file, 'utf8');
   const scriptClass = txt.match(/script_class="(\w+)"/)?.[1] || '';
-  const declared = txt.match(/^id\s*=\s*"([^"]*)"/m)?.[1];
+  // The id line is read whether or not its value is QUOTED. Matching only
+  // `id = "..."` made a Godot `@export var id: int` - which writes `id = 42`
+  // unquoted - invisible: the line was skipped, the record was keyed by its
+  // filename stem, and the tree passed clean with the author's id matching
+  // nothing. The seam refuses a non-string id, so the built-in reader must reach
+  // the same verdict on the same bytes rather than a friendlier one. Reading the
+  // raw value makes it the DECLARED id, which then faces the ordinary law: a
+  // declared id disagreeing with the filename is refused (`filename-id-mismatch`),
+  // and `42.tres` carrying `id = 42` agrees, so that case stays legal.
+  const idLine = txt.match(/^id\s*=\s*(.*)$/m);
+  const declared = idLine ? (idLine[1].match(/^"([^"]*)"/)?.[1] ?? idLine[1].trim()) : undefined;
   // `idDeclared` separates "no id line" (the stem IS the id) from "an id line that
   // disagrees with the stem" (SPEC section 3, filename-id-mismatch). Collapsing the
   // two would make an id-less record unrefusable.
