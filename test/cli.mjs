@@ -468,8 +468,12 @@ try {
     const host = join(d, 'bad.mjs');
     writeFileSync(host, `export const rules = [{ code: 'invented-code', run() { return []; } }];\n`);
     const r = cli(['lint', d, '--rules', host]);
-    expectCode('an invented host code is refused', r, 1);
-    check('the invented code is named', /invented-code/.test(r.out), r.out.trim());
+    // SPEC section 8: a `--rules` module naming a code the vocabulary does not carry is a
+    // USAGE error (exit 2), not a finding about the corpus - the host's contract is wrong, so
+    // no verdict over the tree is reported at all.
+    expectCode('an invented host code is refused', r, 2);
+    check('the invented code is named', /invented-code/.test(r.err), r.err.trim());
+    check('the invented code yields no verdict about the corpus', !/violation\(s\)/.test(r.out), r.out.trim());
   }
 
   // -- rules verb needs no tree ----------------------------------------------

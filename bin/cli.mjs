@@ -376,6 +376,17 @@ const packVocab = packLoad.vocabulary;
 const mergedVocabulary = packVocab.length ? [...VOCABULARY, ...packVocab.filter((c) => !VOCABULARY.includes(c))] : VOCABULARY;
 const lintOpts = { vocabulary: mergedVocabulary, extraRules: [...hostRules, ...packLoad.rules] };
 
+// SPEC section 8: a `--rules` module naming a code the vocabulary does not carry is a USAGE
+// error (exit 2), not a finding. The host's contract is what is wrong, not the corpus, so the
+// run must not report a verdict over a tree it never judged. Pack checks are exempt: a pack
+// DECLARES its vocabulary, so a mismatch there is a finding about the pack.
+for (const r of hostRules) {
+  if (!mergedVocabulary.includes(r.code)) {
+    fail('rules-invalid', `--rules module names a code the vocabulary does not carry: ${JSON.stringify(r.code)}`,
+      { hints: ['a host rule may ADD findings, never invent a code'] });
+  }
+}
+
 try {
   // Read the tree once, then hold it to the contract root. A root above or below the
   // tree root reads as a plausible tree and yields a useless graph (0 edges, or one
