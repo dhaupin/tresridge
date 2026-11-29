@@ -228,8 +228,14 @@ they are the true defects: five `loot_tables.currency_id -> "gold"` (the record 
 on the count.
 
 ### Open
+- [ ] M2: npm publish `1.1.1` - the audit fixes 8 defects, 3 of them silent-clean
+  (`virtual` edge checking nothing, unquoted `id`, `graph` writing nothing). Consumers pin
+  EXACT versions, so synmergia's `TRESRIDGE_VERSION: 1.1.0` keeps the old behavior until it
+  is bumped. The bump is a one-line change plus a re-derived declaration (the generator is
+  byte-identical, so it should be a no-op - verify with `graph --against`).
 
-- [ ] M2: npm publish (name verified free: `npm view tresridge` = E404, re-verified 2026-10-28)
+
+- [x] M2: npm publish - LIVE as `tresridge@1.1.0` (verified 2026-10-28: `npm view tresridge version` = 1.1.0, dist-tag `latest`). The earlier "name verified free" note was stale by the time it was read.
 - [ ] M3: the reference deployment authors its declaration and rewrites its regex lint as assertions over this walker. **Layout corrected:** the tree root is `game/data/` (55 families, 1097 records); there is no `game/core/data/`. The declaration is `game/data/relations.json` and currently exists only on the unmerged `origin/docs/prd-tres` branch.
 - [ ] M3: the reference deployment adopts the root contract in its CI. Its `game/data` run is clean (`0 violations, 0 warnings`), but the gate must be invoked at the tree root, not at the project root.
 
