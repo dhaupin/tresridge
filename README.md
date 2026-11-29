@@ -1,4 +1,4 @@
-# tresridge 1.1.0
+# tresridge 1.2.0
 
 The `.tres` relation standard. **One edge grammar + one resolution contract, many hosts**: a tree of records becomes a declared graph, and one lint refuses an undeclared or dangling reference at author time.
 
@@ -193,7 +193,7 @@ family's sites run - adopted here, not vendored.
 
 ## Status
 
-**v1.1.0 - the reader seam and the type declarations (2026-11-27).** The spec, the front door, and the CLI are on npm: `npx tresridge` needs no checkout. The spec, the front door, and the CLI landed together in v0.1 (2026-11-17). The extraction is proven, and the tool now proves itself: the refusal battery observes every verdict from a real lint run and refuses its own run on dishonesty. The numbers this repo publishes are measured from the committed fixture above, never remembered; the reference deployment's own figures are a dated snapshot in [`labs/`](https://github.com/dhaupin/tresridge/tree/main/labs).
+**v1.2.0 - the hardening cut (2026-11-29).** The spec, the front door, and the CLI are on npm: `npx tresridge` needs no checkout. This cut closes the silent-pass class it was written to refuse - a `virtual` edge that checked nothing, an unquoted `id` that was never read, and a `graph` that wrote no declaration all used to report success; see the CHANGELOG's migration note for the four consumer-visible changes. The spec, the front door, and the CLI landed together in v0.1 (2026-11-17). The extraction is proven, and the tool now proves itself: the refusal battery observes every verdict from a real lint run and refuses its own run on dishonesty. The numbers this repo publishes are measured from the committed fixture above, never remembered; the reference deployment's own figures are a dated snapshot in [`labs/`](https://github.com/dhaupin/tresridge/tree/main/labs).
 
 **M0** spec text - *done* · **M1** the CLI (`lint` / `graph` / `doctor`) - *done* · **M2** conformance harness + npm publish - *done* (the battery and cases ship, and `tresridge@0.9.0` is on the registry, so `npx tresridge` resolves; the tag-driven OIDC lane with provenance attestation takes over at 1.0.0, since this first cut was a manual publish) · **M3** the reference deployment adopts - *designed* · **M4** the site rig (coreforge landing + docs) - *shipped in this branch*.
 

@@ -4,7 +4,73 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.0] - 2026-11-29
+
+A hardening cut, accumulating eighteen fixes since 1.1.0. The ones that matter were
+SILENT: a `virtual` edge that judged nothing, an unquoted `id` that was never read, a
+`graph` that wrote no declaration, and a `--json` contract that only held on the happy
+path. Each reported success while doing less than it claimed, which is the failure class
+this tool exists to refuse.
+
+Two of them can turn a tree that lints clean today into one with findings, so this is a
+minor cut rather than a patch. Nothing in the grammar moved: no new edge kind, no
+`schemaVersion` bump, and a declaration that is already correct stays correct.
+
+### Migration note
+
+Four changes are consumer-visible. Each was measured by running the published `1.1.0`
+and this build over the same tree, not inferred from the diff.
+
+**1. An unquoted `id` is now read.** A Godot `@export var id: int` writes `id = 42`; the
+reader's regex required quotes, so the line was skipped and the record was keyed by its
+filename stem. That let a record pass while the author's own id matched nothing.
+
+- old shape: `id = 42` in `41.tres` -> 0 findings
+- new shape: the id is `"42"`, and the ordinary filename law applies ->
+  `filename-id-mismatch zones/41.tres declared id "42" under prefix "" expects filename stem "42", found "41"`
+- do this: quote the id (`id = "42"`), or name the file after the id. A record whose
+  filename already matches its id (`42.tres` carrying `id = 42`) is unaffected.
+
+**2. A `virtual` edge that maps no stem is a declaration defect.** `stemsResolve` treated
+an unmapped stem as "nothing to check", so a missing or typo'd `virtualFamilies` satisfied
+every capture and the edge judged nothing while reporting a clean pass.
+
+- old shape: `{"kind":"virtual","pattern":"<zone>"}` with no `virtualFamilies` -> exit 0,
+  0 findings, no edge checked
+- new shape: `DECL unknown-rule virtual edge pattern "<zone>" maps no <stem> in
+  virtualFamilies (<zone>), so every capture is unchecked - declare at least one stem`,
+  exit 1
+- do this: declare `virtualFamilies` mapping at least one `<stem>` to a family. Not every
+  stem needs a mapping: a pattern may carry a runtime vocabulary (`book_<skill>_<tier>`)
+  that no record holds and no tree can check.
+
+**3. `graph` writes a declaration by default.** The spec says `graph` writes one and the
+declaration is the verb's product; it wrote nothing without `--out`.
+
+- old shape: `graph <tree>` -> exit 0, no file
+- new shape: writes `<tree>/relations.json`, and refuses to overwrite one that already
+  exists, because that file may be hand-edited and holds human decisions inference cannot
+  reproduce. `--json` and `--against` never write.
+- do this: pass `--json` if you wanted a read-only query. A `graph --against` CI step
+  behaves exactly as before.
+
+**4. A `--rules` module naming an unknown code is a usage error.** SPEC section 8 lists it
+under exit 2, beside a module that fails to load. It was reported as a finding.
+
+- old shape: exit 1, with an `unknown-rule` finding and a verdict over the corpus
+- new shape: exit 2, `rules-invalid`, and no verdict - the host's contract is wrong, so
+  the run never judges a tree
+- do this: declare the code in the pack vocabulary, or drop it. A gate that branches on
+  exit 1 versus 2 sees the difference; one that only tests non-zero does not.
+
+### Added
+
+- **`--json` reports failure as data.** A failing run left stdout empty, so a host doing
+  `JSON.parse(stdout)` got a parse error where the spec promises a refusal code. Every
+  failure now emits `{ ok: false, exit, error: { code, detail, hints } }`. This is new
+  surface a host may rely on; `violations` still means findings about records, and a
+  declaration that parses but does not validate carries `declarationErrors` at exit 1
+  instead of a fake violation row.
 
 ### Fixed
 
