@@ -47,6 +47,8 @@ const USAGE = `tresridge - the .tres relation standard
 
     Exit: 0 clean, 1 violations, 2 usage.`;
 
+const HALT = Symbol('halt');
+
 /**
  * Exit with `code` once stdout has drained.
  *
@@ -61,6 +63,11 @@ function exit(code) {
   // The empty write queues behind everything already buffered; its callback fires
   // when the pipe has taken it all.
   process.stdout.write('', () => process.exit(code));
+  // `process.exit` above is DEFERRED while the pipe drains, so without this the call
+  // RETURNS and the caller falls through into the next command's block. A 289KB `--json`
+  // verdict did exactly that and appended "unknown command: lint" to its own payload.
+  // Throwing stops the caller; the guard at the bottom of this file ignores the sentinel.
+  throw HALT;
 }
 
 const argv = process.argv.slice(2);
@@ -254,7 +261,7 @@ if (cmd === 'lint-packs') {
   exit(violations.length ? 1 : 0);
 }
 
-if (!treeArg || treeArg.startsWith('-')) { console.error(USAGE); exit(2); }
+if (!treeArg || treeArg.startsWith('-')) fail('usage', `${cmd} needs a tree path`, { hints: ['run `tresridge --help` for usage'] });
 
 const root = resolve(process.cwd(), treeArg);
 if (!existsSync(root)) fail('tree-not-found', `${treeArg} does not exist`);
@@ -287,8 +294,7 @@ function readDeclaration(path) {
   try {
     return JSON.parse(raw);
   } catch (err) {
-    console.error(`tresridge: declaration ${path} is not valid JSON: ${err.message}`);
-    exit(2);
+      fail('declaration-unparseable', `declaration ${path} is not valid JSON: ${err.message}`);
   }
 }
 
@@ -298,10 +304,10 @@ function readDeclaration(path) {
 async function loadHostRules(spec) {
   if (!spec) return [];
   const p = isAbsolute(spec) ? spec : resolve(process.cwd(), spec);
-  if (!existsSync(p)) { console.error(`tresridge: --rules module not found: ${spec}`); exit(2); }
+  if (!existsSync(p)) fail('rules-not-found', `--rules module not found: ${spec}`);
   const mod = await import(pathToFileURL(p).href);
   const rules = mod.rules || mod.default?.rules || [];
-  if (!Array.isArray(rules)) { console.error(`tresridge: --rules module must export { rules: [...] }`); exit(2); }
+  if (!Array.isArray(rules)) fail('rules-invalid', '--rules module must export { rules: [...] }');
   return rules;
 }
 const hostRules = await loadHostRules(flag('--rules'));
@@ -312,10 +318,10 @@ const hostRules = await loadHostRules(flag('--rules'));
 async function loadReader(spec) {
   if (!spec) return undefined;
   const p = isAbsolute(spec) ? spec : resolve(process.cwd(), spec);
-  if (!existsSync(p)) { console.error(`tresridge: --reader module not found: ${spec}`); exit(2); }
+    if (!existsSync(p)) fail('reader-not-found', `--reader module not found: ${spec}`);
   const mod = await import(pathToFileURL(p).href);
   const bad = readerProblem(mod);
-  if (bad) { console.error(`tresridge: --reader module ${bad}`); exit(2); }
+    if (bad) fail('reader-invalid', `--reader module ${bad}`);
   return mod.reader || mod.default;
 }
 const reader = await loadReader(flag('--reader'));
@@ -329,7 +335,7 @@ function packSpecs() {
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] !== '--packs') continue;
     const v = argv[i + 1];
-    if (!v || v.startsWith('-')) { console.error('tresridge: --packs needs a directory'); exit(2); }
+      if (!v || v.startsWith('-')) fail('flag-value-missing', '--packs needs a directory');
     out.push(v);
   }
   return out;
@@ -344,7 +350,7 @@ async function loadPacks() {
   const skipped = [];
   for (const spec of specs) {
     const abs = isAbsolute(spec) ? spec : resolve(process.cwd(), spec);
-    if (!existsSync(abs)) { console.error(`tresridge: --packs path not found: ${spec}`); exit(2); }
+      if (!existsSync(abs)) fail('packs-not-found', `--packs path not found: ${spec}`);
     // A dir that carries pack.json is one pack; otherwise it is a packs root.
     const isOnePack = existsSync(join(abs, 'pack.json'));
     const result = isOnePack
@@ -355,8 +361,7 @@ async function loadPacks() {
       vocabulary.push(...codes);
       const checks = checksOf(pack);
       if (!checks.length) {
-        console.error(`tresridge: pack ${pack.name}: entry exposes no checks[] - a check-profile pack must declare at least one`);
-        exit(2);
+          fail('pack-empty', `pack ${pack.name}: entry exposes no checks[] - a check-profile pack must declare at least one`);
       }
       for (const c of checks) rules.push({ ...c, pack: pack.name });
       packs.push({ name: pack.name, version: pack.spec.version, checks: checks.length, source: pack.source });
@@ -380,7 +385,7 @@ try {
   if (rootErr) fail(rootErr.code, rootErr.detail, { hints: rootErr.hints });
 
   if (cmd === 'lint') {
-    if (!existsSync(declPath)) fail('declaration-not-found', `${declPath} does not exist`, { hints: ['run `tresridge graph` to draft one'] });
+    if (!existsSync(declPath)) fail('declaration-not-found', `declaration not found: ${declPath}`, { hints: ['run `tresridge graph` to draft one'] });
     const decl = readDeclaration(declPath);
     const declErrors = validateDeclaration(decl, { vocabulary: mergedVocabulary });
     if (declErrors.length) {
@@ -427,7 +432,7 @@ try {
       }
       if (against) {
         const againstPath = isAbsolute(against) ? against : resolve(process.cwd(), against);
-        if (!existsSync(againstPath)) { console.error(`tresridge: --against declaration not found: ${against}`); exit(2); }
+        if (!existsSync(againstPath)) fail('declaration-not-found', `--against declaration not found: ${against}`);
         const decl = readDeclaration(againstPath);
         const { added, removed, changed, invisible } = diffDeclaration(declaration, decl, residue, tree);
         if (has('--json')) {
@@ -501,8 +506,7 @@ try {
     // clean exit: the summary would report zero violations over an unjudged tree.
     // That is the same silent pass the root guard exists to stop.
     if (!existsSync(declPath)) {
-      console.error(`tresridge: declaration not found: ${declPath} (run \`tresridge graph --out ${declPath}\` to draft one)`);
-      exit(2);
+      fail('declaration-not-found', `declaration not found: ${declPath}`, { hints: ['run `tresridge graph --out <file>` to draft one'] });
     }
     const decl = readDeclaration(declPath);
     const declErrors = validateDeclaration(decl, { vocabulary: mergedVocabulary });
@@ -557,10 +561,12 @@ try {
     exit(result.violations.length ? 1 : 0);
   }
 
+  if (has('--json')) console.log(JSON.stringify({ ok: false, exit: 2, error: { code: 'unknown-command', detail: `unknown command: ${cmd}`, hints: [] } }, null, 2));
   console.error(USAGE); exit(2);
 } catch (err) {
   // A stack overflow used to surface here as a bare `Maximum call stack size exceeded`
   // under exit 2, naming neither the tree nor the field. The cycle walk is iterative now,
   // so this is a guard for whatever comes next: name the phase and keep the code.
-  fail('internal-error', err.message);
+  // `HALT` means `exit()` already reported and scheduled the real exit.
+  if (err !== HALT) fail('internal-error', err.message);
 }
