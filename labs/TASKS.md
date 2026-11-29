@@ -228,11 +228,24 @@ they are the true defects: five `loot_tables.currency_id -> "gold"` (the record 
 on the count.
 
 ### Open
-- [ ] M2: npm publish `1.1.1` - the audit fixes 8 defects, 3 of them silent-clean
-  (`virtual` edge checking nothing, unquoted `id`, `graph` writing nothing). Consumers pin
-  EXACT versions, so synmergia's `TRESRIDGE_VERSION: 1.1.0` keeps the old behavior until it
-  is bumped. The bump is a one-line change plus a re-derived declaration (the generator is
-  byte-identical, so it should be a no-op - verify with `graph --against`).
+- [x] 1.2.0 cut locally: version bumped, CHANGELOG `[1.2.0]` with a migration note, the
+  announcement post drafted, `staging` fast-forwarded, `main` promoted, `staging`
+  re-synced to `main`, and `v1.2.0` tagged. All 12 gates green; the tarball is 22 files /
+  77998 bytes and was installed and exercised.
+- [ ] **PUBLISH v1.2.0 - the one step that needs a human.** Nothing is pushed and no
+  GitHub or npm credential is present in this workspace (`GITHUB_TOKEN` empty, no
+  `NPM_TOKEN`), so the tag exists only locally. To land it:
+  `git push origin main staging v1.2.0`, then the `publish` lane runs on the tag (OIDC,
+  `--provenance`) and cuts the release object.
+  Two things flip only after the registry serves 1.2.0: the announcement index row
+  (`drafted 2026-11-29 - pending publish` becomes the publish date), and synmergia's pin
+  (branch `chore/tresridge-1.2.0`, already committed and verified - merge it after the
+  tag publishes, never before, or its gate fails on an unreachable pin).
+- [ ] M3: synmergia is verified against 1.2.0 but still pins 1.1.0. Under the built 1.2.0
+  tarball the gate is unchanged: 55 families / 1097 records / 2215 edges, 0 violations,
+  `graph --against` 0/0/0, generator byte-identical. The two verdict changes cannot bite
+  (no `virtual` edges in the declaration, no unquoted ids), so the bump is a no-op for the
+  declaration.
 
 
 - [x] M2: npm publish - LIVE as `tresridge@1.1.0` (verified 2026-10-28: `npm view tresridge version` = 1.1.0, dist-tag `latest`). The earlier "name verified free" note was stale by the time it was read.
