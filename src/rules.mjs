@@ -616,49 +616,97 @@ export const RULES = [
       // deployment, mixing fields produced 7 such refusals and every one was an inverse
       // pair. `nested`/`refs` edges are never followed: they name many ids, so a chain
       // through them has no single next record.
-        const walk = (node, field, targets, path, depth) => {
-          if (depth > ctx.tree.records.length) return null;
-          const rec = ctx.byId.get(node.family)?.get(node.id);
-          if (!rec) return null;
+          // The hop from one node to the next, for ONE field name. Where a hop may land:
+          // the families the LANDED family declares for this SAME field when it declares
+          // them, otherwise the families the starting edge named. That is what carries a
+          // chain across a family boundary (`npcs.rival_id` -> `zones`, `zones.rival_id`
+          // -> `npcs`), and it is why a union target must be searched in order rather
+          // than tried family by family: an id that exists in two families names ONE
+          // record, and falling through to the second would read it as two.
+          //
           // Every value is a hop, not only the first. Reading `idsIn(...)[0]` made the
           // reported ring depend on the ORDER of the array: `zone_id = ["zn_a", "zn_x"]`
           // closed a cycle while `["zn_x", "zn_a"]` - the same cycle - passed clean.
           // `dangling-ref` already judges every value, so the two rules disagreed about
           // what a multi-valued field means, and the disagreement was silent.
-          const here = edgeFor.get(`${node.family}.${field}`);
-          const into = asList(here ? here.target : targets);
-          for (const next of idsIn(rec.fields.get(field) || '')) {
-            // Where the hop may land: the families the LANDED family declares for this SAME
-            // field when it declares them, otherwise the families the starting edge named.
-            // That is what carries a chain across a family boundary (`npcs.rival_id` ->
-            // `zones`, `zones.rival_id` -> `npcs`), and it is why a union target must be
-            // searched in order rather than tried family by family: an id that exists in two
-            // families names ONE record, and falling through to the second would read it as two.
-            const t = into.find((f) => ctx.byId.get(f)?.has(next));
-            if (!t) continue;
-            const landed = { family: t, id: next, file: ctx.byId.get(t).get(next).file };
-            const at = path.findIndex((n) => n.family === landed.family && n.id === landed.id);
-            if (at >= 0) return { ring: path.slice(at), field };
-            const found = walk(landed, field, targets, [...path, landed], depth + 1);
-            if (found) return found;
-          }
-          return null;
-        };
+          const hopsFrom = (node, field, targets) => {
+            const rec = ctx.byId.get(node.family)?.get(node.id);
+            if (!rec) return [];
+            const here = edgeFor.get(`${node.family}.${field}`);
+            const into = asList(here ? here.target : targets);
+            const out = [];
+            for (const next of idsIn(rec.fields.get(field) || '')) {
+              const t = into.find((f) => ctx.byId.get(f)?.has(next));
+              if (t) out.push({ family: t, id: next, file: ctx.byId.get(t).get(next).file });
+            }
+            return out;
+          };
+          // `fieldState` records, per (family, id), whether a walk from that node is
+          // known to be acyclic ('closed'). That memo is what makes the walk linear.
+          //
+          // The previous cut recursed once per hop with `depth > records.length` as its
+          // only bound - a CYCLE guard, not a stack guard - so a legitimate chain of
+          // 4000 records overflowed the stack and the CLI printed a bare
+          // `Maximum call stack size exceeded` under exit 2, the code the spec reserves
+          // for "you did not give me a tree". Measured before this fix: 1000 hops took
+          // 5.9s, 2000 took 45s, 3000 took 166s, 4000 crashed. It also re-walked the same
+          // suffix from every starting node, which is where the superlinear time came
+          // from. An explicit stack plus this memo is O(V+E).
+          const fieldState = new Map();
+          const walk = (start, field, targets) => {
+            const key = (n) => `${n.family}\u0000${n.id}`;
+            if (fieldState.get(key(start)) === 'closed') return null;
+            // Each frame is one node plus how far through its hops we are, so the path -
+            // and therefore the ring reported - is built exactly as the recursion built it.
+            const path = [start];
+            const frames = [{ node: start, hops: hopsFrom(start, field, targets), i: 0 }];
+            const onPath = new Map([[key(start), 0]]);
+            while (frames.length) {
+              const frame = frames[frames.length - 1];
+              if (frame.i >= frame.hops.length) {
+                // Exhausted with no ring: this node is acyclic, and the walker above it
+                // learns the same by reaching the same dead end.
+                fieldState.set(key(frame.node), 'closed');
+                onPath.delete(key(frame.node));
+                frames.pop();
+                path.pop();
+                continue;
+              }
+              const landed = frame.hops[frame.i++];
+              const at = onPath.get(key(landed));
+              if (at !== undefined) return { ring: path.slice(at), field };
+              if (fieldState.get(key(landed)) === 'closed') continue;
+              onPath.set(key(landed), path.length);
+              path.push(landed);
+              frames.push({ node: landed, hops: hopsFrom(landed, field, targets), i: 0 });
+            }
+            return null;
+          };
       for (const e of cycleEdges) {
         const field = canonField(e.field);
         const pool = ctx.byId.get(e.family);
         if (!pool) continue;
+        // The memo is keyed by node alone, so it is only valid for one field: a node
+        // acyclic under `next_id` may still close a ring under `parent_id`.
+        fieldState.clear();
+        // A node already inside a reported ring cannot start a NEW ring: any ring it
+        // reaches is the one it is in. Skipping these keeps a tree that IS one long ring
+        // linear - without it every member re-walked the whole ring, the quadratic shape
+        // that still took 75s at 10k records even after the stack fix.
+        const inRing = new Set();
         for (const [id, rec] of pool) {
+          if (inRing.has(`${e.family}\u0000${id}`)) continue;
           // The path IS the visited set: a chain that returns to one of its own nodes
           // closes a cycle, and a chain that merely joins a cycle already reported is not
           // re-reported from its middle.
-          const found = walk({ family: e.family, id, file: rec.file }, field, e.target, [{ family: e.family, id, file: rec.file }], 0);
+          const found = walk({ family: e.family, id, file: rec.file }, field, e.target);
           if (!found) continue;
           // One report per cycle, whichever record the walk started from: key the ring by
           // its sorted nodes so a->b->c->a and b->c->a->b name one cycle.
           const key = found.ring.map((n) => `${n.family}/${n.id}`).sort().join('<->');
           if (seen.has(key)) continue;
           seen.add(key);
+          for (const n of found.ring) inRing.add(`${n.family}\u0000${n.id}`);
           // Name a record that is IN the ring. The walk may have entered the ring from
           // outside it (`break_the_shell -> stoop <-> cull`), and attributing the finding
           // to that approach record points a reader at a file with nothing wrong in it.
