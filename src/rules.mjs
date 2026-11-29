@@ -312,6 +312,25 @@ export const RULES = [
             // the spec forbids. The pattern is what makes it checkable at all.
             if (!e?.pattern || !String(e.pattern).includes('<')) {
               out.push({ code: 'unknown-rule', record: `${e?.family}.${e?.field}`, detail: `virtual edge MUST declare a pattern with at least one <stem>: ${JSON.stringify(e?.pattern)}` });
+            } else {
+              // At least one `<stem>` MUST be mapped in `virtualFamilies`.
+              // `stemsResolve` returns true for an unmapped stem ("no family mapping
+              // declared: nothing to check"), so an empty map satisfied every capture and
+              // the edge judged NOTHING while reporting a clean pass - the same silent
+              // skip the missing-pattern refusal above exists to end, reached by another
+              // route. Requiring one mapped stem guarantees the edge checks something.
+              //
+              // Not every stem needs a family: a pattern may carry a runtime vocabulary
+              // (`book_<skill>_<tier>` where tiers are `epic`/`legendary`, which no record
+              // carries), and such a capture cannot be tree-checked by anyone. The rule is
+              // therefore "at least one checked capture", not "all captures checked" -
+              // SPEC section 5 states it that way.
+              const mapped = ctx.decl.virtualFamilies || {};
+              const stems = [...String(e.pattern).matchAll(/<([^>]*)>/g)].map((m) => m[1]).filter(Boolean);
+              const mappedStems = stems.filter((st) => Object.prototype.hasOwnProperty.call(mapped, st));
+              if (stems.length && !mappedStems.length) {
+                out.push({ code: 'unknown-rule', record: `${e?.family}.${e?.field}`, detail: `virtual edge pattern ${JSON.stringify(e.pattern)} maps no <stem> in virtualFamilies (${stems.map((st) => `<${st}>`).join(', ')}), so every capture is unchecked - declare at least one stem` });
+              }
             }
           } else if (e?.kind !== 'literal') {
           const targets = Array.isArray(e?.target) ? e.target : [e?.target];

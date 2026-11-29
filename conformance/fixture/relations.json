@@ -32,6 +32,9 @@
       "idPrefix": ""
     }
   ],
+  "virtualFamilies": {
+    "npc": "npcs"
+  },
   "edges": [
     {
       "family": "loot_tables",
