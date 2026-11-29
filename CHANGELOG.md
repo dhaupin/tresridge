@@ -76,6 +76,51 @@ All notable changes to this project are documented here. The format is based on
   now calls it too, and reports the same `DECL declaration edges MUST be an array` with exit 1.
   No change to any well-formed declaration's verdict.
 
+- **An unquoted `id = 42` is a declared id, not a missing one.** A Godot
+  `@export var id: int` writes the id without quotes; the reader's regex required them, so
+  the line was skipped and the record was keyed by its filename stem. The tree then passed
+  clean with the author's id matching nothing, while the `--reader` seam refused the same
+  bytes as a non-string id. The declared id now faces the ordinary law: `filename-id-mismatch`
+  when it disagrees with the filename, and silence when `42.tres` carries `id = 42`.
+- **A `virtual` edge that maps no stem checks nothing, and is now a declaration defect.**
+  `stemsResolve` returns true for an unmapped stem ("no family mapping declared: nothing to
+  check"), so an absent or typo'd `virtualFamilies` satisfied every capture and the edge
+  judged NOTHING while reporting a clean pass. The rule requires at least one `<stem>` mapped
+  to a family - not every stem, because a pattern may carry a runtime vocabulary
+  (`book_<skill>_<tier>`) that no record carries and no tree can check. The committed
+  conformance fixture had exactly this hole and now declares `virtualFamilies: { npc: npcs }`.
+- **A long reference chain is judged iteratively.** The cycle rule walked depth-first
+  recursively, so a chain longer than the stack crashed with `Maximum call stack size
+  exceeded` under exit 2, naming neither the tree nor the field. It is also quadratic: a node
+  was re-visited once per path that reached it. An explicit stack with a per-field memo
+  settles each `(node, field)` once - 10k records went from 75s (crash at ~4k) to 371ms, and
+  20k to 655ms, still reporting exactly one cycle.
+- **`--json` reports failure as data on every exit path.** A failing run printed its message
+  to stderr and left stdout EMPTY, so a host doing `JSON.parse(stdout)` got a parse error
+  where the spec promises a refusal code - only success paths were machine-readable. Every
+  failure now emits `{ ok: false, exit, error: { code, detail, hints } }`, carrying the
+  refusal code when there is one and a usage code otherwise. A declaration that parses but
+  does not validate adds `declarationErrors` and exits 1, without dressing a shape defect as
+  a `violations[]` row.
+- **`exit()` halts instead of returning.** It defers `process.exit` while stdout drains -
+  which is what keeps a large verdict whole - and then returned, so every caller fell through
+  into the next command's block. A 289KB `lint --json` verdict was followed by a second JSON
+  document, `unknown command: lint`. It was invisible below the 64KB pipe buffer, where
+  `exit` took the synchronous path and really did stop. The reader test now parses the whole
+  of stdout, so a trailing document fails instead of being skipped.
+- **`graph` writes a declaration by default.** Without `--out` it wrote nothing, though the
+  spec says "`graph` writes one" and the declaration is the verb's product. It writes
+  `<tree>/relations.json`, never overwrites an existing one (that file may be hand-edited),
+  and `--json` never writes at all: a machine read is a query.
+- **`lint-packs` resolves its default against the package, not the CWD.** The packs ship at
+  `node_modules/tresridge/packs/public`, but the default resolved against the working
+  directory, so the verb worked only from this repo's root and failed from a consumer's
+  project with "packs dir not found". An explicit argument still resolves against the CWD.
+- **A host rule naming an unknown code is a usage error.** SPEC section 8 lists it under
+  exit 2; the CLI reported a `unknown-rule` finding and exited 1 - a verdict about a corpus
+  it had not judged, over a defect in the host's own contract. It now refuses before the tree
+  is read. Pack checks keep the finding form, because a pack declares its vocabulary.
+
 ## [1.1.0] - 2026-11-27
 
 Two additive features: the grammar stops being tied to `.tres` on disk, and the API
