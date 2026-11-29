@@ -53,6 +53,20 @@ family membership: the rig is `coreforge`, the tool is ours.
   name, version, description, entry) plus tresridge's own keys (`adds`, `vocabulary`).
   Never a second manifest beside it. A pack's `checks[]` ARE rules, and each carries
   `id` (the key packstruct's census reads) beside `code` (tresridge's name for it).
+- **`exit()` halts; it does not return.** It defers `process.exit` while stdout drains
+  (that is what keeps a large `--json` verdict whole) and therefore has to throw a `HALT`
+  sentinel to stop its caller. Without it every branch falls through into the next command's
+  block - invisible below the 64KB pipe buffer, and a second JSON document above it. If you
+  add an exit path, call `fail()` or `exit()`; never `console.error` + `exit`, or the
+  `--json` contract (SPEC section 8) stops holding.
+- **`--json` reports failure as data.** Every exit path emits
+  `{ ok, exit, error: { code, detail, hints } }` on stdout, because a CI gate parses the
+  stream and a parse error where a refusal code belongs is the bug this tool exists to end.
+  A declaration that parses but does not validate is exit 1 with `declarationErrors`, NOT a
+  `violations[]` row: `violations` means findings about records.
+- **Test the whole stdout, not from the first `{`.** A helper that slices to the first brace
+  accepts a verdict followed by a second document, which is exactly the shape a dispatch
+  fall-through produces.
 - **No suppression, ever.** There is no `--ignore`, no `--force`, no inline disable. A
   refusal is excused by a baseline with a reason and a clock (SPEC section 9), or not
   at all.

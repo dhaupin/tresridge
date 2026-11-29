@@ -4,10 +4,135 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.0] - 2026-11-29
+
+A hardening cut, accumulating eighteen fixes since 1.1.0. The ones that matter were
+SILENT: a `virtual` edge that judged nothing, an unquoted `id` that was never read, a
+`graph` that wrote no declaration, and a `--json` contract that only held on the happy
+path. Each reported success while doing less than it claimed, which is the failure class
+this tool exists to refuse.
+
+Two of them can turn a tree that lints clean today into one with findings, so this is a
+minor cut rather than a patch. Nothing in the grammar moved: no new edge kind, no
+`schemaVersion` bump, and a declaration that is already correct stays correct.
+
+### Migration note
+
+Four changes are consumer-visible. Each was measured by running the published `1.1.0`
+and this build over the same tree, not inferred from the diff.
+
+**1. An unquoted `id` is now read.** A Godot `@export var id: int` writes `id = 42`; the
+reader's regex required quotes, so the line was skipped and the record was keyed by its
+filename stem. That let a record pass while the author's own id matched nothing.
+
+- old shape: `id = 42` in `41.tres` -> 0 findings
+- new shape: the id is `"42"`, and the ordinary filename law applies ->
+  `filename-id-mismatch zones/41.tres declared id "42" under prefix "" expects filename stem "42", found "41"`
+- do this: quote the id (`id = "42"`), or name the file after the id. A record whose
+  filename already matches its id (`42.tres` carrying `id = 42`) is unaffected.
+
+**2. A `virtual` edge that maps no stem is a declaration defect.** `stemsResolve` treated
+an unmapped stem as "nothing to check", so a missing or typo'd `virtualFamilies` satisfied
+every capture and the edge judged nothing while reporting a clean pass.
+
+- old shape: `{"kind":"virtual","pattern":"<zone>"}` with no `virtualFamilies` -> exit 0,
+  0 findings, no edge checked
+- new shape: `DECL unknown-rule virtual edge pattern "<zone>" maps no <stem> in
+  virtualFamilies (<zone>), so every capture is unchecked - declare at least one stem`,
+  exit 1
+- do this: declare `virtualFamilies` mapping at least one `<stem>` to a family. Not every
+  stem needs a mapping: a pattern may carry a runtime vocabulary (`book_<skill>_<tier>`)
+  that no record holds and no tree can check.
+
+**3. `graph` writes a declaration by default.** The spec says `graph` writes one and the
+declaration is the verb's product; it wrote nothing without `--out`.
+
+- old shape: `graph <tree>` -> exit 0, no file
+- new shape: writes `<tree>/relations.json`, and refuses to overwrite one that already
+  exists, because that file may be hand-edited and holds human decisions inference cannot
+  reproduce. `--json` and `--against` never write.
+- do this: pass `--json` if you wanted a read-only query. A `graph --against` CI step
+  behaves exactly as before.
+
+**4. A `--rules` module naming an unknown code is a usage error.** SPEC section 8 lists it
+under exit 2, beside a module that fails to load. It was reported as a finding.
+
+- old shape: exit 1, with an `unknown-rule` finding and a verdict over the corpus
+- new shape: exit 2, `rules-invalid`, and no verdict - the host's contract is wrong, so
+  the run never judges a tree
+- do this: declare the code in the pack vocabulary, or drop it. A gate that branches on
+  exit 1 versus 2 sees the difference; one that only tests non-zero does not.
+
+### Added
+
+- **`--json` reports failure as data.** A failing run left stdout empty, so a host doing
+  `JSON.parse(stdout)` got a parse error where the spec promises a refusal code. Every
+  failure now emits `{ ok: false, exit, error: { code, detail, hints } }`. This is new
+  surface a host may rely on; `violations` still means findings about records, and a
+  declaration that parses but does not validate carries `declarationErrors` at exit 1
+  instead of a fake violation row.
 
 ### Fixed
 
+- **`--json` no longer loses its tail on a pipe.** `process.exit()` does not wait for a
+  pipe, and a pipe is how a host reads this tool: a verdict over ~146KB arrived cut off
+  mid-string, so the caller's `JSON.parse` failed on a payload the lint had produced in
+  full. Every exit now drains stdout first. Reproduced with 900 findings (434KB) through
+  `spawnSync`, which is exactly the path `tools/lint-graph.mjs` in the field guide takes.
+- **A reader's `parse()` that throws is a refusal, not a crash with no file in it.** The
+  thrown message (`Expected double-quoted property name in JSON at position 23`) named no
+  file, so a malformed record in a 198-record tree reported a JSON position and nothing to
+  open. It is now an `unparseable-record` finding against that path, carrying the reader's
+  reason; a reader that fails on **every** record is refused once, by name, because that is
+  the reader and not the tree.
+- **The `--reader` contract is checked at the seam.** `fields` as a plain object used to
+  fail inside a rule (`r.fields.keys is not a function`); a `walk` returning relative paths
+  used to fail on `stat` with `ENOENT` against a path that was never a path; a `walk` naming
+  a missing file failed the same way. Each is now a usage refusal that names the file, what
+  the reader returned, and what the contract asks for. A `walk` that throws is reported as
+  `reader.walk(<root>) failed: ...`, so the phase is not a guess.
+- **An edge field path deeper than one dict level is refused instead of misread.**
+  `edges[].meta.to` fell through to the outer field and judged every quoted string inside
+  `edges`, producing a wall of findings about a field nobody declared. `unknown-rule` now
+  names the row once, and `edgeValues` returns nothing for a path it cannot read.
+- **A value carrying a quote is one value.** The id reader was a regex that stopped at the
+  backslash, so `He said "no"` arrived as fragments: the finding showed a truncated target,
+  and a reference that resolves could be read as dangling. It is a scanner now, and only an
+  escaped quote is unwrapped - every other backslash stays in the value, because a `.tres`
+  string may carry one literally.
+- **`graph --against` called a working declaration drift.** The diff compared the
+  declaration to what inference could see, and a host whose references are named
+  `to`/`related` has fields no naming rule resolves - so inference saw none of them and
+  every declared row read as removed. Measured on the field guide: `0 added, 23 removed,
+  0 changed` and exit 1, on a declaration that is correct. A row is now `removed` only
+  when the FIELD is gone from the tree; a row inference cannot see but that is still there
+  is reported as `invisible` (`--json` carries it) and is not drift. The evidence check
+  also demanded the declared target set be a SUBSET of the evidence, so a declaration
+  broader than today's data (`to` may point at any family, three are used so far) was
+  drift too; the evidence must now be COVERED by the declaration, which still catches a
+  row that misses where the values live.
+- **A declaration that is not JSON names itself.** `JSON.parse` reports a position and
+  nothing else, so `lint` and `doctor` failed with `Expected double-quoted property name
+  in JSON at position 22` on the one file every command needs, with no path to open. The
+  read is now wrapped once, for `lint`, `doctor`, `graph` and `graph --against`.
+- **The root guard reads the reader's suffix, not its label.** `reader.name` is a label and
+  may be prose (`json records`); the "root is one level too low" check compared family keys
+  against it, so for such a reader the guard never fired and a family directory read as a
+  plausible tree. `readTree` now carries a normalized `suffix` from `ext` (falling back to a
+  dot-free `name`), and the guard, the stem and the `empty-tree` message all read it.
+
+- **A non-`.tres` reader no longer has its records refused by a hardcoded `.tres`.** The
+  `--reader` seam replaced the walker and the parser, but three format assumptions survived
+  it. `filename-id-mismatch` compared a declared id to a stem stripped of `.tres`, so a host
+  whose records are `npc_smith.json` was told its id `npc_smith` disagreed with a filename
+  stem of `npc_smith.json` - every record refused, in every family, on every run. That is the
+  transport the seam exists for, refused by the seam, and it is why a JSON host had to report
+  `idDeclared: false` to get a verdict at all. The stem is now measured in the reader's suffix
+  (`.json` and `json` both read as the same suffix; a suffix that does not match the file falls
+  back to the last extension). `tresridge graph` inferred a family's `idPrefix` from the same
+  hardcoded stem, so a JSON host's inferred prefix ended in `.json`; it reads the reader's
+  suffix too. The `empty-tree` rule's detail also names the reader's suffix, which the 1.1.0
+  note above claimed for `readTree`'s own message but not for the rule's.
 - **`tresridge graph` refuses a malformed declaration instead of leaking a `TypeError`.** The
   declaration is read raw on this path (it may be the draft target rather than a lint input),
   and the residue filter dereferenced `known.edges` without checking it. A hand-edited
@@ -16,6 +141,51 @@ All notable changes to this project are documented here. The format is based on
   on. `lint` and `doctor` already refused the same input through `validateDeclaration`; `graph`
   now calls it too, and reports the same `DECL declaration edges MUST be an array` with exit 1.
   No change to any well-formed declaration's verdict.
+
+- **An unquoted `id = 42` is a declared id, not a missing one.** A Godot
+  `@export var id: int` writes the id without quotes; the reader's regex required them, so
+  the line was skipped and the record was keyed by its filename stem. The tree then passed
+  clean with the author's id matching nothing, while the `--reader` seam refused the same
+  bytes as a non-string id. The declared id now faces the ordinary law: `filename-id-mismatch`
+  when it disagrees with the filename, and silence when `42.tres` carries `id = 42`.
+- **A `virtual` edge that maps no stem checks nothing, and is now a declaration defect.**
+  `stemsResolve` returns true for an unmapped stem ("no family mapping declared: nothing to
+  check"), so an absent or typo'd `virtualFamilies` satisfied every capture and the edge
+  judged NOTHING while reporting a clean pass. The rule requires at least one `<stem>` mapped
+  to a family - not every stem, because a pattern may carry a runtime vocabulary
+  (`book_<skill>_<tier>`) that no record carries and no tree can check. The committed
+  conformance fixture had exactly this hole and now declares `virtualFamilies: { npc: npcs }`.
+- **A long reference chain is judged iteratively.** The cycle rule walked depth-first
+  recursively, so a chain longer than the stack crashed with `Maximum call stack size
+  exceeded` under exit 2, naming neither the tree nor the field. It is also quadratic: a node
+  was re-visited once per path that reached it. An explicit stack with a per-field memo
+  settles each `(node, field)` once - 10k records went from 75s (crash at ~4k) to 371ms, and
+  20k to 655ms, still reporting exactly one cycle.
+- **`--json` reports failure as data on every exit path.** A failing run printed its message
+  to stderr and left stdout EMPTY, so a host doing `JSON.parse(stdout)` got a parse error
+  where the spec promises a refusal code - only success paths were machine-readable. Every
+  failure now emits `{ ok: false, exit, error: { code, detail, hints } }`, carrying the
+  refusal code when there is one and a usage code otherwise. A declaration that parses but
+  does not validate adds `declarationErrors` and exits 1, without dressing a shape defect as
+  a `violations[]` row.
+- **`exit()` halts instead of returning.** It defers `process.exit` while stdout drains -
+  which is what keeps a large verdict whole - and then returned, so every caller fell through
+  into the next command's block. A 289KB `lint --json` verdict was followed by a second JSON
+  document, `unknown command: lint`. It was invisible below the 64KB pipe buffer, where
+  `exit` took the synchronous path and really did stop. The reader test now parses the whole
+  of stdout, so a trailing document fails instead of being skipped.
+- **`graph` writes a declaration by default.** Without `--out` it wrote nothing, though the
+  spec says "`graph` writes one" and the declaration is the verb's product. It writes
+  `<tree>/relations.json`, never overwrites an existing one (that file may be hand-edited),
+  and `--json` never writes at all: a machine read is a query.
+- **`lint-packs` resolves its default against the package, not the CWD.** The packs ship at
+  `node_modules/tresridge/packs/public`, but the default resolved against the working
+  directory, so the verb worked only from this repo's root and failed from a consumer's
+  project with "packs dir not found". An explicit argument still resolves against the CWD.
+- **A host rule naming an unknown code is a usage error.** SPEC section 8 lists it under
+  exit 2; the CLI reported a `unknown-rule` finding and exited 1 - a verdict about a corpus
+  it had not judged, over a defect in the host's own contract. It now refuses before the tree
+  is read. Pack checks keep the finding form, because a pack declares its vocabulary.
 
 ## [1.1.0] - 2026-11-27
 
@@ -44,6 +214,22 @@ is a minor cut.
   runtime exports in both directions: an export without a type fails, and so does a
   declared value the module no longer exports. Names only - a wrong parameter type still
   passes, so this is a floor rather than a proof.
+
+- **The npm package link, on the docs surface, gated.** tresridge is published
+  (`npm view tresridge` resolves 1.0.0), but the docs header advertised only GitHub:
+  a reader who arrived from search had no path to `npm install`. The header now carries
+  an npm button beside the GitHub one. The URL is built from `{{ site.title }}` - the
+  docs title, itself generated from `site.config.js` - not a brand literal, because the
+  brand census refuses a hardcoded name in a structural surface and a literal a rebrand
+  would have to rename by hand is the drift the gate exists to catch. `test/npm-parity.mjs`
+  is the teeth: it proves the web nav, the docs header, and the docs-title equality that
+  makes the templated URL correct, and it bites (a stale package name, a dropped surface,
+  and a divergent docs title each red it). Wired into the battery as `[7/7]`.
+
+  Note the limit this records: tresridge consumes PUBLISHED coreforge (1.0.0), which does
+  not fan `npm_url` into `docs/_config.yml` the way the local parity branch does. The
+  templated `site.title` form is the published-consumer answer until a coreforge release
+  carries the fan-out.
 
 ## [1.0.0] - 2026-11-27
 

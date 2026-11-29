@@ -54,8 +54,26 @@ export function nonIdValues(raw) {
  * puts the value in front of the checker, which is what lets the checker refuse it.
  */
 export function quotedValues(raw) {
+  const s = String(raw);
   const out = [];
-  for (const m of String(raw).matchAll(/"([^"]*)"/g)) out.push(m[1]);
+  let i = 0;
+  while (i < s.length) {
+    if (s[i] !== '"') { i++; continue; }
+    let j = i + 1;
+    let value = '';
+    while (j < s.length && s[j] !== '"') {
+      // An escaped quote is part of the VALUE, not its end. The regex this replaces
+      // stopped at the backslash, so a value carrying a quote arrived as fragments -
+      // which both garbled the target in the finding and made a reference that DOES
+      // resolve read as dangling. Only the escaped quote is unwrapped; every other
+      // backslash stays in the value, because a `.tres` string may carry one literally.
+      if (s[j] === '\\' && s[j + 1] === '"') { value += '"'; j += 2; continue; }
+      value += s[j];
+      j++;
+    }
+    out.push(value);
+    i = j + 1;
+  }
   return out;
 }
 
@@ -170,6 +188,12 @@ export function edgeValues(record, edge) {
     const inner = record.nested?.get(parts[0]);
     return inner ? inner.get(parts[1]) || [] : [];
   }
+  // A path deeper than one dict level is NOT readable here, and reading the OUTER
+  // field instead judged every quoted string inside the container as if it were the
+  // edge - `edges[].meta.to` produced a finding per key in `edges`, none of them about
+  // `to`. `unknown-rule` names the path once; this returns nothing so the misdeclared
+  // edge cannot invent findings in the meantime.
+  if (parts.length > 2) return [];
   const raw = record.fields.get(parts[0]);
   return raw === undefined ? [] : [raw];
 }
@@ -211,8 +235,24 @@ export function buildContext(tree, decl) {
   return { tree, decl, declared, knownFamilies, declFamily, byFamily, byId, edgeOf };
 }
 
-/** The filename stem is the record's id (SPEC section 3). */
-const stemOf = (file) => file.split('/').pop().replace(/\.tres$/, '');
+/**
+ * The filename stem is the record's id (SPEC section 3).
+ *
+ * The suffix is the READER's, not `.tres`: the grammar is format-independent since
+ * `--reader` (section 13), so a host whose records are `npc_smith.json` must have
+ * `npc_smith` compared, not `npc_smith.json`. Stripping a hardcoded `.tres` there
+ * refused every record of every non-`.tres` tree that declares ids - the seam's
+ * own transport, refused by the one rule that compares a stem to an id.
+ */
+const stemOf = (file, suffix = '.tres') => {
+  const base = file.split('/').pop();
+  // A reader names its format either way (`.json` or `json`); both mean the same
+  // suffix, and a suffix that does not match the file falls back to the last
+  // extension rather than returning a stem that still carries one.
+  const ext = suffix && !suffix.startsWith('.') ? `.${suffix}` : suffix;
+  if (ext && base.endsWith(ext)) return base.slice(0, -ext.length);
+  return base.replace(/\.[^./]+$/, '');
+};
 
 // ---------------------------------------------------------------------------
 // The registry
@@ -256,6 +296,14 @@ export const RULES = [
         if (!ctx.knownFamilies.has(e?.family)) {
           out.push({ code: 'unknown-rule', record: `${e?.family}.${e?.field}`, detail: `edge row names family ${JSON.stringify(e?.family)}, which is not declared - the row checks nothing` });
         }
+        // The standard reads a top-level field or ONE dict level (`entries[].item_id`).
+        // A deeper path used to fall through to the outer field and judge its every
+        // quoted string, so a typo in the path turned into a wall of findings about a
+        // field the author never named.
+        const depth = canonField(e?.field ?? '').split('.').length;
+        if (typeof e?.field === 'string' && e.field && depth > 2) {
+          out.push({ code: 'unknown-rule', record: `${e?.family}.${e?.field}`, detail: `edge ${e?.family}.${e?.field}: a field MUST be top-level or ONE dict level (\`entries\` or \`entries[].item_id\`), so this row reads nothing` });
+        }
         if (!KINDS.includes(e?.kind)) {
           out.push({ code: 'unknown-rule', record: `${e?.family}.${e?.field}`, detail: `edge kind MUST be one of ${KINDS.join('/')}: ${JSON.stringify(e?.kind)}` });
         }
@@ -264,6 +312,25 @@ export const RULES = [
             // the spec forbids. The pattern is what makes it checkable at all.
             if (!e?.pattern || !String(e.pattern).includes('<')) {
               out.push({ code: 'unknown-rule', record: `${e?.family}.${e?.field}`, detail: `virtual edge MUST declare a pattern with at least one <stem>: ${JSON.stringify(e?.pattern)}` });
+            } else {
+              // At least one `<stem>` MUST be mapped in `virtualFamilies`.
+              // `stemsResolve` returns true for an unmapped stem ("no family mapping
+              // declared: nothing to check"), so an empty map satisfied every capture and
+              // the edge judged NOTHING while reporting a clean pass - the same silent
+              // skip the missing-pattern refusal above exists to end, reached by another
+              // route. Requiring one mapped stem guarantees the edge checks something.
+              //
+              // Not every stem needs a family: a pattern may carry a runtime vocabulary
+              // (`book_<skill>_<tier>` where tiers are `epic`/`legendary`, which no record
+              // carries), and such a capture cannot be tree-checked by anyone. The rule is
+              // therefore "at least one checked capture", not "all captures checked" -
+              // SPEC section 5 states it that way.
+              const mapped = ctx.decl.virtualFamilies || {};
+              const stems = [...String(e.pattern).matchAll(/<([^>]*)>/g)].map((m) => m[1]).filter(Boolean);
+              const mappedStems = stems.filter((st) => Object.prototype.hasOwnProperty.call(mapped, st));
+              if (stems.length && !mappedStems.length) {
+                out.push({ code: 'unknown-rule', record: `${e?.family}.${e?.field}`, detail: `virtual edge pattern ${JSON.stringify(e.pattern)} maps no <stem> in virtualFamilies (${stems.map((st) => `<${st}>`).join(', ')}), so every capture is unchecked - declare at least one stem` });
+              }
             }
           } else if (e?.kind !== 'literal') {
           const targets = Array.isArray(e?.target) ? e.target : [e?.target];
@@ -294,7 +361,7 @@ export const RULES = [
       // A clean verdict over zero records is vacuous, and vacuous is the shape a
       // silent pass takes. Refuse it so a wrong root cannot read as a pass.
       if (ctx.tree.records.length) return [];
-      return [{ code: 'empty-tree', record: ctx.tree.root || '(tree)', detail: `no .tres records under the root - a clean verdict here would be vacuous` }];
+      return [{ code: 'empty-tree', record: ctx.tree.root || '(tree)', detail: `no ${ctx.tree.reader || '.tres'} records under the root - a clean verdict here would be vacuous` }];
     },
   },
   {
@@ -421,8 +488,9 @@ export const RULES = [
         // family in the reference tree - a measured false positive.
         const prefix = fam?.idPrefix || '';
         const expected = prefix + r.id;
-        if (stemOf(r.file) !== expected) {
-          out.push({ code: 'filename-id-mismatch', record: r.file, detail: `declared id "${r.id}" under prefix "${prefix}" expects filename stem "${expected}", found "${stemOf(r.file)}"` });
+        const stem = stemOf(r.file, ctx.tree.suffix || ctx.tree.reader);
+        if (stem !== expected) {
+          out.push({ code: 'filename-id-mismatch', record: r.file, detail: `declared id "${r.id}" under prefix "${prefix}" expects filename stem "${expected}", found "${stem}"` });
         }
       }
       return out;
@@ -548,49 +616,97 @@ export const RULES = [
       // deployment, mixing fields produced 7 such refusals and every one was an inverse
       // pair. `nested`/`refs` edges are never followed: they name many ids, so a chain
       // through them has no single next record.
-        const walk = (node, field, targets, path, depth) => {
-          if (depth > ctx.tree.records.length) return null;
-          const rec = ctx.byId.get(node.family)?.get(node.id);
-          if (!rec) return null;
+          // The hop from one node to the next, for ONE field name. Where a hop may land:
+          // the families the LANDED family declares for this SAME field when it declares
+          // them, otherwise the families the starting edge named. That is what carries a
+          // chain across a family boundary (`npcs.rival_id` -> `zones`, `zones.rival_id`
+          // -> `npcs`), and it is why a union target must be searched in order rather
+          // than tried family by family: an id that exists in two families names ONE
+          // record, and falling through to the second would read it as two.
+          //
           // Every value is a hop, not only the first. Reading `idsIn(...)[0]` made the
           // reported ring depend on the ORDER of the array: `zone_id = ["zn_a", "zn_x"]`
           // closed a cycle while `["zn_x", "zn_a"]` - the same cycle - passed clean.
           // `dangling-ref` already judges every value, so the two rules disagreed about
           // what a multi-valued field means, and the disagreement was silent.
-          const here = edgeFor.get(`${node.family}.${field}`);
-          const into = asList(here ? here.target : targets);
-          for (const next of idsIn(rec.fields.get(field) || '')) {
-            // Where the hop may land: the families the LANDED family declares for this SAME
-            // field when it declares them, otherwise the families the starting edge named.
-            // That is what carries a chain across a family boundary (`npcs.rival_id` ->
-            // `zones`, `zones.rival_id` -> `npcs`), and it is why a union target must be
-            // searched in order rather than tried family by family: an id that exists in two
-            // families names ONE record, and falling through to the second would read it as two.
-            const t = into.find((f) => ctx.byId.get(f)?.has(next));
-            if (!t) continue;
-            const landed = { family: t, id: next, file: ctx.byId.get(t).get(next).file };
-            const at = path.findIndex((n) => n.family === landed.family && n.id === landed.id);
-            if (at >= 0) return { ring: path.slice(at), field };
-            const found = walk(landed, field, targets, [...path, landed], depth + 1);
-            if (found) return found;
-          }
-          return null;
-        };
+          const hopsFrom = (node, field, targets) => {
+            const rec = ctx.byId.get(node.family)?.get(node.id);
+            if (!rec) return [];
+            const here = edgeFor.get(`${node.family}.${field}`);
+            const into = asList(here ? here.target : targets);
+            const out = [];
+            for (const next of idsIn(rec.fields.get(field) || '')) {
+              const t = into.find((f) => ctx.byId.get(f)?.has(next));
+              if (t) out.push({ family: t, id: next, file: ctx.byId.get(t).get(next).file });
+            }
+            return out;
+          };
+          // `fieldState` records, per (family, id), whether a walk from that node is
+          // known to be acyclic ('closed'). That memo is what makes the walk linear.
+          //
+          // The previous cut recursed once per hop with `depth > records.length` as its
+          // only bound - a CYCLE guard, not a stack guard - so a legitimate chain of
+          // 4000 records overflowed the stack and the CLI printed a bare
+          // `Maximum call stack size exceeded` under exit 2, the code the spec reserves
+          // for "you did not give me a tree". Measured before this fix: 1000 hops took
+          // 5.9s, 2000 took 45s, 3000 took 166s, 4000 crashed. It also re-walked the same
+          // suffix from every starting node, which is where the superlinear time came
+          // from. An explicit stack plus this memo is O(V+E).
+          const fieldState = new Map();
+          const walk = (start, field, targets) => {
+            const key = (n) => `${n.family}\u0000${n.id}`;
+            if (fieldState.get(key(start)) === 'closed') return null;
+            // Each frame is one node plus how far through its hops we are, so the path -
+            // and therefore the ring reported - is built exactly as the recursion built it.
+            const path = [start];
+            const frames = [{ node: start, hops: hopsFrom(start, field, targets), i: 0 }];
+            const onPath = new Map([[key(start), 0]]);
+            while (frames.length) {
+              const frame = frames[frames.length - 1];
+              if (frame.i >= frame.hops.length) {
+                // Exhausted with no ring: this node is acyclic, and the walker above it
+                // learns the same by reaching the same dead end.
+                fieldState.set(key(frame.node), 'closed');
+                onPath.delete(key(frame.node));
+                frames.pop();
+                path.pop();
+                continue;
+              }
+              const landed = frame.hops[frame.i++];
+              const at = onPath.get(key(landed));
+              if (at !== undefined) return { ring: path.slice(at), field };
+              if (fieldState.get(key(landed)) === 'closed') continue;
+              onPath.set(key(landed), path.length);
+              path.push(landed);
+              frames.push({ node: landed, hops: hopsFrom(landed, field, targets), i: 0 });
+            }
+            return null;
+          };
       for (const e of cycleEdges) {
         const field = canonField(e.field);
         const pool = ctx.byId.get(e.family);
         if (!pool) continue;
+        // The memo is keyed by node alone, so it is only valid for one field: a node
+        // acyclic under `next_id` may still close a ring under `parent_id`.
+        fieldState.clear();
+        // A node already inside a reported ring cannot start a NEW ring: any ring it
+        // reaches is the one it is in. Skipping these keeps a tree that IS one long ring
+        // linear - without it every member re-walked the whole ring, the quadratic shape
+        // that still took 75s at 10k records even after the stack fix.
+        const inRing = new Set();
         for (const [id, rec] of pool) {
+          if (inRing.has(`${e.family}\u0000${id}`)) continue;
           // The path IS the visited set: a chain that returns to one of its own nodes
           // closes a cycle, and a chain that merely joins a cycle already reported is not
           // re-reported from its middle.
-          const found = walk({ family: e.family, id, file: rec.file }, field, e.target, [{ family: e.family, id, file: rec.file }], 0);
+          const found = walk({ family: e.family, id, file: rec.file }, field, e.target);
           if (!found) continue;
           // One report per cycle, whichever record the walk started from: key the ring by
           // its sorted nodes so a->b->c->a and b->c->a->b name one cycle.
           const key = found.ring.map((n) => `${n.family}/${n.id}`).sort().join('<->');
           if (seen.has(key)) continue;
           seen.add(key);
+          for (const n of found.ring) inRing.add(`${n.family}\u0000${n.id}`);
           // Name a record that is IN the ring. The walk may have entered the ring from
           // outside it (`break_the_shell -> stoop <-> cull`), and attributing the finding
           // to that approach record points a reader at a file with nothing wrong in it.

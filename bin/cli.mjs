@@ -3,7 +3,7 @@
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { resolve, isAbsolute, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import { readTree, rootProblem, readerProblem } from '../src/tres.mjs';
 import { lint, validateDeclaration, SCHEMA_VERSION } from '../src/lint.mjs';
 import { inferFrom, diffDeclaration } from '../src/graph.mjs';
@@ -47,13 +47,80 @@ const USAGE = `tresridge - the .tres relation standard
 
     Exit: 0 clean, 1 violations, 2 usage.`;
 
+const HALT = Symbol('halt');
+
+/**
+ * Exit with `code` once stdout has drained.
+ *
+ * `process.exit()` does not wait for a pipe, and a pipe is how every host reads this
+ * tool: `--json` over `spawnSync` was cut off mid-string at ~146KB, so the caller's
+ * `JSON.parse` failed on a payload the tool had produced in full. A verdict is the
+ * product here, so it leaves whole or not at all.
+ */
+function exit(code) {
+  process.exitCode = code;
+  if (process.stdout.writableLength === 0) process.exit(code);
+  // The empty write queues behind everything already buffered; its callback fires
+  // when the pipe has taken it all.
+  process.stdout.write('', () => process.exit(code));
+  // `process.exit` above is DEFERRED while the pipe drains, so without this the call
+  // RETURNS and the caller falls through into the next command's block. A 289KB `--json`
+  // verdict did exactly that and appended "unknown command: lint" to its own payload.
+  // Throwing stops the caller; the guard at the bottom of this file ignores the sentinel.
+  throw HALT;
+}
+
 const argv = process.argv.slice(2);
 const cmd = argv[0];
 const treeArg = argv[1];
 const flag = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
 const has = (name) => argv.includes(name);
 
-if (!cmd || cmd === '--help' || cmd === '-h') { console.log(USAGE); process.exit(cmd ? 0 : 2); }
+/**
+ * Fail, in whichever channel the caller asked for.
+ *
+ * `--json` printed NOTHING on every failure path: the message went to stderr and
+ * stdout stayed empty, so a host doing `JSON.parse(stdout)` got a parse error where
+ * the spec promises a refusal code (SPEC section 8: "a host reading `--json` sees the
+ * code"). Only success paths were machine-readable, which is backwards for a CI gate.
+ *
+ * The payload carries the same facts the text mode prints - `code`, `detail`, `hints`
+ * - plus `exit`, so a host can branch on one object. `code` is the refusal code when
+ * there is one (`not-a-tree-root`, `empty-tree`), else a usage code naming the class.
+ * The text line still goes to stderr so nothing that greps it today breaks.
+ */
+function fail(code, detail, { exitCode = 2, hints = [] } = {}) {
+  if (has('--json')) {
+    console.log(JSON.stringify({ ok: false, exit: exitCode, error: { code, detail, hints } }, null, 2));
+  }
+  console.error(code ? `tresridge: ${code}: ${detail}` : `tresridge: ${detail}`);
+  for (const h of hints) console.error(`  try: ${h}`);
+  exit(exitCode);
+}
+
+/**
+ * A declaration that parses but does not VALIDATE is exit 1, not 2 (SPEC section 8:
+ * "the declaration is malformed content, which is a finding about what you handed the
+ * tool, not a failure to run"). `--json` reports those findings as data, one row per
+ * defect, so a host gets the same list the DECL lines carry.
+ */
+function failDeclaration(errors) {
+  if (has('--json')) {
+    console.log(JSON.stringify({
+      ok: false,
+      exit: 1,
+      error: { code: 'declaration-invalid', detail: `${errors.length} declaration defect(s)` },
+      // A shape defect is not a vocabulary refusal, so it is NOT dressed as one: no
+      // `violations[]` row with an invented code. It is reported under its own key,
+      // which keeps `violations` meaning "findings about records".
+      declarationErrors: errors,
+    }, null, 2));
+  }
+  for (const e of errors) console.error(`  DECL ${e}`);
+  exit(1);
+}
+
+if (!cmd || cmd === '--help' || cmd === '-h') { console.log(USAGE); exit(cmd ? 0 : 2); }
 
 /**
  * Print findings, capped per code unless `--all`.
@@ -82,7 +149,7 @@ const printFindings = (rows, label, lineOf) => {
 if (cmd === '--version' || cmd === '-v') {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   console.log(pkg.version);
-  process.exit(0);
+  exit(0);
 }
 
 // `rules` reads only the vocabulary - it needs no tree.
@@ -92,16 +159,24 @@ if (cmd === 'rules') {
     console.log(`tresridge rules: ${VOCABULARY.length} refusal codes (spec/refusals.json)`);
     for (const c of VOCABULARY) console.log(`  ${c}`);
   }
-  process.exit(0);
+  exit(0);
 }
 
 // `lint-packs` judges a packs tree, not a .tres tree, so it runs before the
 // tree guard. It is the author-time gate: the same checks `packstruct lint`
 // reports, read from the same loader the run path uses.
 if (cmd === 'lint-packs') {
-  const dirArg = treeArg && !treeArg.startsWith('-') ? treeArg : 'packs/public';
-  const dir = isAbsolute(dirArg) ? dirArg : resolve(process.cwd(), dirArg);
-  if (!existsSync(dir)) { console.error(`tresridge: packs dir not found: ${dirArg}`); process.exit(2); }
+  // An explicit argument resolves against the CWD (that is what a relative path means);
+  // the DEFAULT resolves against the PACKAGE, because the packs ship inside it. Resolving
+  // the default against the cwd meant `lint-packs` only worked from this repo's root and
+  // failed from a consumer's project with "packs dir not found: packs/public" - even
+  // though the packs were installed at node_modules/tresridge/packs/public.
+  const explicit = treeArg && !treeArg.startsWith('-');
+  const dirArg = explicit ? treeArg : 'packs/public';
+  const dir = isAbsolute(dirArg) ? dirArg
+    : explicit ? resolve(process.cwd(), dirArg)
+      : fileURLToPath(new URL('../packs/public', import.meta.url));
+  if (!existsSync(dir)) fail('packs-not-found', `${dirArg} does not exist`, { hints: [`looked in ${dir}`] });
   const deep = has('--deep');
   const violations = [];
   const warnings = [];
@@ -183,13 +258,13 @@ if (cmd === 'lint-packs') {
     for (const v of violations) console.log(`  FAIL  ${v.pack} [${v.code}]: ${v.detail}`);
     console.log(`  ${violations.length} violation(s), ${warnings.length} warning(s)`);
   }
-  process.exit(violations.length ? 1 : 0);
+  exit(violations.length ? 1 : 0);
 }
 
-if (!treeArg || treeArg.startsWith('-')) { console.error(USAGE); process.exit(2); }
+if (!treeArg || treeArg.startsWith('-')) fail('usage', `${cmd} needs a tree path`, { hints: ['run `tresridge --help` for usage'] });
 
 const root = resolve(process.cwd(), treeArg);
-if (!existsSync(root)) { console.error(`tresridge: tree not found: ${treeArg}`); process.exit(2); }
+if (!existsSync(root)) fail('tree-not-found', `${treeArg} does not exist`);
 
 // The declaration default is the tree's OWN relations.json before the cwd's: the
 // declaration is the tree's artifact (SPEC section 1), so `doctor data/` must find
@@ -206,16 +281,33 @@ function resolveDecl(spec) {
 }
 const declPath = resolveDecl(flag('--decl')).path;
 
+/**
+ * Read a declaration, naming the file when it is not JSON.
+ *
+ * `JSON.parse` reports a position and nothing else, so a malformed declaration - the
+ * one file every command needs - failed with `Expected double-quoted property name in
+ * JSON at position 22` and no path to open. The declaration is the contract; the
+ * message has to say which contract.
+ */
+function readDeclaration(path) {
+  const raw = readFileSync(path, 'utf8');
+  try {
+    return JSON.parse(raw);
+  } catch (err) {
+      fail('declaration-unparseable', `declaration ${path} is not valid JSON: ${err.message}`);
+  }
+}
+
 
 // The extension surface: a host module exporting { rules: [...] }. Loaded by
 // absolute path (never a bare specifier), and only ever ADDED to the registry.
 async function loadHostRules(spec) {
   if (!spec) return [];
   const p = isAbsolute(spec) ? spec : resolve(process.cwd(), spec);
-  if (!existsSync(p)) { console.error(`tresridge: --rules module not found: ${spec}`); process.exit(2); }
+  if (!existsSync(p)) fail('rules-not-found', `--rules module not found: ${spec}`);
   const mod = await import(pathToFileURL(p).href);
   const rules = mod.rules || mod.default?.rules || [];
-  if (!Array.isArray(rules)) { console.error(`tresridge: --rules module must export { rules: [...] }`); process.exit(2); }
+  if (!Array.isArray(rules)) fail('rules-invalid', '--rules module must export { rules: [...] }');
   return rules;
 }
 const hostRules = await loadHostRules(flag('--rules'));
@@ -226,10 +318,10 @@ const hostRules = await loadHostRules(flag('--rules'));
 async function loadReader(spec) {
   if (!spec) return undefined;
   const p = isAbsolute(spec) ? spec : resolve(process.cwd(), spec);
-  if (!existsSync(p)) { console.error(`tresridge: --reader module not found: ${spec}`); process.exit(2); }
+    if (!existsSync(p)) fail('reader-not-found', `--reader module not found: ${spec}`);
   const mod = await import(pathToFileURL(p).href);
   const bad = readerProblem(mod);
-  if (bad) { console.error(`tresridge: --reader module ${bad}`); process.exit(2); }
+    if (bad) fail('reader-invalid', `--reader module ${bad}`);
   return mod.reader || mod.default;
 }
 const reader = await loadReader(flag('--reader'));
@@ -243,7 +335,7 @@ function packSpecs() {
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] !== '--packs') continue;
     const v = argv[i + 1];
-    if (!v || v.startsWith('-')) { console.error('tresridge: --packs needs a directory'); process.exit(2); }
+      if (!v || v.startsWith('-')) fail('flag-value-missing', '--packs needs a directory');
     out.push(v);
   }
   return out;
@@ -258,7 +350,7 @@ async function loadPacks() {
   const skipped = [];
   for (const spec of specs) {
     const abs = isAbsolute(spec) ? spec : resolve(process.cwd(), spec);
-    if (!existsSync(abs)) { console.error(`tresridge: --packs path not found: ${spec}`); process.exit(2); }
+      if (!existsSync(abs)) fail('packs-not-found', `--packs path not found: ${spec}`);
     // A dir that carries pack.json is one pack; otherwise it is a packs root.
     const isOnePack = existsSync(join(abs, 'pack.json'));
     const result = isOnePack
@@ -269,8 +361,7 @@ async function loadPacks() {
       vocabulary.push(...codes);
       const checks = checksOf(pack);
       if (!checks.length) {
-        console.error(`tresridge: pack ${pack.name}: entry exposes no checks[] - a check-profile pack must declare at least one`);
-        process.exit(2);
+          fail('pack-empty', `pack ${pack.name}: entry exposes no checks[] - a check-profile pack must declare at least one`);
       }
       for (const c of checks) rules.push({ ...c, pack: pack.name });
       packs.push({ name: pack.name, version: pack.spec.version, checks: checks.length, source: pack.source });
@@ -285,25 +376,31 @@ const packVocab = packLoad.vocabulary;
 const mergedVocabulary = packVocab.length ? [...VOCABULARY, ...packVocab.filter((c) => !VOCABULARY.includes(c))] : VOCABULARY;
 const lintOpts = { vocabulary: mergedVocabulary, extraRules: [...hostRules, ...packLoad.rules] };
 
+// SPEC section 8: a `--rules` module naming a code the vocabulary does not carry is a USAGE
+// error (exit 2), not a finding. The host's contract is what is wrong, not the corpus, so the
+// run must not report a verdict over a tree it never judged. Pack checks are exempt: a pack
+// DECLARES its vocabulary, so a mismatch there is a finding about the pack.
+for (const r of hostRules) {
+  if (!mergedVocabulary.includes(r.code)) {
+    fail('rules-invalid', `--rules module names a code the vocabulary does not carry: ${JSON.stringify(r.code)}`,
+      { hints: ['a host rule may ADD findings, never invent a code'] });
+  }
+}
+
 try {
   // Read the tree once, then hold it to the contract root. A root above or below the
   // tree root reads as a plausible tree and yields a useless graph (0 edges, or one
   // "family" per file), so it is a usage refusal, never a silent pass.
   const tree = readTree(root, { reader });
   const rootErr = rootProblem(tree, root);
-  if (rootErr) {
-    console.error(`tresridge: ${rootErr.code}: ${rootErr.detail}`);
-    for (const h of rootErr.hints) console.error(`  try: ${h}`);
-    process.exit(2);
-  }
+  if (rootErr) fail(rootErr.code, rootErr.detail, { hints: rootErr.hints });
 
   if (cmd === 'lint') {
-    if (!existsSync(declPath)) { console.error(`tresridge: declaration not found: ${declPath} (run \`tresridge graph\` to draft one)`); process.exit(2); }
-    const decl = JSON.parse(readFileSync(declPath, 'utf8'));
+    if (!existsSync(declPath)) fail('declaration-not-found', `declaration not found: ${declPath}`, { hints: ['run `tresridge graph` to draft one'] });
+    const decl = readDeclaration(declPath);
     const declErrors = validateDeclaration(decl, { vocabulary: mergedVocabulary });
     if (declErrors.length) {
-      for (const e of declErrors) console.error(`  DECL ${e}`);
-      process.exit(1);
+      failDeclaration(declErrors);
     }
     const result = lint(tree, decl, lintOpts);
     if (has('--json')) { console.log(JSON.stringify(result, null, 2)); }
@@ -313,7 +410,7 @@ try {
         printFindings(result.violations, 'FAIL', (v) => `  FAIL  ${v.code}  ${v.record}${v.field ? ' .' + v.field : ''}  ${v.detail}`);
       console.log(`  ${result.violations.length} violation(s), ${result.warnings.length} warning(s)`);
     }
-    process.exit(result.violations.length ? 1 : 0);
+    exit(result.violations.length ? 1 : 0);
   }
 
   if (cmd === 'graph') {
@@ -333,35 +430,63 @@ try {
       // still see the row to exempt it). Only the REPORT shrinks.
       let reportable = residue.probable || [];
       if (existsSync(knownPath) && residue.probable) {
-        const known = JSON.parse(readFileSync(knownPath, 'utf8'));
+        const known = readDeclaration(knownPath);
         // The declaration is read RAW here (it may be the draft target, not a lint
         // input), so validate it before dereferencing `edges`. Without this a
         // hand-edited declaration turns a named shape refusal into a raw TypeError.
         const knownErrors = validateDeclaration(known, { vocabulary: mergedVocabulary });
         if (knownErrors.length) {
-          for (const e of knownErrors) console.error(`  DECL ${e}`);
-          process.exit(1);
+          failDeclaration(knownErrors);
         }
         const named = new Set((known.edges || []).map((e) => `${e.family}.${String(e.field).replace(/\[\]/g, '')}`));
         reportable = residue.probable.filter((p) => !named.has(`${p.family}.${p.field}`));
       }
       if (against) {
         const againstPath = isAbsolute(against) ? against : resolve(process.cwd(), against);
-        if (!existsSync(againstPath)) { console.error(`tresridge: --against declaration not found: ${against}`); process.exit(2); }
-        const decl = JSON.parse(readFileSync(againstPath, 'utf8'));
-        const { added, removed, changed } = diffDeclaration(declaration, decl, residue);
+        if (!existsSync(againstPath)) fail('declaration-not-found', `--against declaration not found: ${against}`);
+        const decl = readDeclaration(againstPath);
+        const { added, removed, changed, invisible } = diffDeclaration(declaration, decl, residue, tree);
         if (has('--json')) {
-          console.log(JSON.stringify({ added, removed, changed }, null, 2));
+          console.log(JSON.stringify({ added, removed, changed, invisible }, null, 2));
         } else {
           for (const e of added) console.log(`  + ${e.family}.${e.field} -> ${JSON.stringify(e.target)} (${e.kind})`);
           for (const e of removed) console.log(`  - ${e.family}.${e.field} -> ${JSON.stringify(e.target)} (${e.kind})`);
           for (const e of changed) console.log(`  ~ ${e.family}.${e.field}: declared ${JSON.stringify(e.declared.target)} (${e.declared.kind}), inferred ${JSON.stringify(e.inferred.target)} (${e.inferred.kind})`);
-          console.log(`tresridge graph --against: ${added.length} added, ${removed.length} removed, ${changed.length} changed`);
+          for (const e of invisible) console.log(`  ? ${e.family}.${e.field} -> ${JSON.stringify(e.target)} (${e.kind}) - declared, and the field is still in the tree; the naming rule cannot see it, so it is not drift`);
+          console.log(`tresridge graph --against: ${added.length} added, ${removed.length} removed, ${changed.length} changed, ${invisible.length} not inferable`);
         }
-        process.exit(added.length || removed.length || changed.length ? 1 : 0);
+        exit(added.length || removed.length || changed.length ? 1 : 0);
       }
+    // SPEC section 8: "`graph` writes one" - the verb's product IS the declaration
+    // file. Without `--out` it wrote nothing at all: 96 bytes of summary on stdout and
+    // no draft, so a user ran `tresridge graph data`, saw success, and found no file.
+    //
+    // The default target is the tree's own `relations.json` (the declaration is the
+    // tree's artifact, SPEC section 1). An EXISTING declaration is never overwritten:
+    // that file may be hand-edited - the whole point of `--against` is that a human
+    // decided it - so clobbering it silently would destroy exactly the work the tool
+    // protects. `--out` is the explicit way to choose a path.
+    //
+    // `--json` does NOT write: a machine read is a QUERY, and a query that mutates the
+    // tree it read is a surprise a host cannot see. A host that wants both passes
+    // `--out`. The write belongs to the human on-ramp, which is who the help text's
+    // "(writes a draft)" addresses.
     const out = flag('--out');
-    if (out) writeFileSync(out, JSON.stringify(declaration, null, 2) + '\n');
+    const outPath = out
+      ? (isAbsolute(out) ? out : resolve(process.cwd(), out))
+      : join(root, 'relations.json');
+    // An explicit `--out` always writes. The DEFAULT never overwrites an existing
+    // declaration: that file may be hand-edited, and the whole point of `--against` is
+    // that a human decided it, so clobbering it would destroy the work this tool exists
+    // to protect. The run still succeeds - inference did happen - and says plainly that
+    // nothing was written, because a silent no-op is the defect being fixed here.
+    const exists = !out && existsSync(outPath);
+    const writes = !!out || (!has('--json') && !exists);
+    if (writes) writeFileSync(outPath, JSON.stringify(declaration, null, 2) + '\n');
+    if (exists && !has('--json')) {
+      console.error(`tresridge: ${outPath} already exists - the draft was NOT written`);
+      console.error(`  try: --out <file> to write it elsewhere, or --against ${outPath} to diff the tree against it`);
+    }
     if (has('--json')) { console.log(JSON.stringify({ declaration, residue: { ...residue, probable: reportable } }, null, 2)); }
     else {
       console.log(`tresridge graph: ${tree.families.length} families, ${tree.records.length} records, ${declaration.edges.length} edges inferred`);
@@ -383,7 +508,7 @@ try {
       }
       if (out) console.log(`  draft written: ${out}`);
     }
-    process.exit(0);
+    exit(0);
   }
 
   if (cmd === 'doctor') {
@@ -392,14 +517,12 @@ try {
     // clean exit: the summary would report zero violations over an unjudged tree.
     // That is the same silent pass the root guard exists to stop.
     if (!existsSync(declPath)) {
-      console.error(`tresridge: declaration not found: ${declPath} (run \`tresridge graph --out ${declPath}\` to draft one)`);
-      process.exit(2);
+      fail('declaration-not-found', `declaration not found: ${declPath}`, { hints: ['run `tresridge graph --out <file>` to draft one'] });
     }
-    const decl = JSON.parse(readFileSync(declPath, 'utf8'));
+    const decl = readDeclaration(declPath);
     const declErrors = validateDeclaration(decl, { vocabulary: mergedVocabulary });
     if (declErrors.length) {
-      for (const e of declErrors) console.error(`  DECL ${e}`);
-      process.exit(1);
+      failDeclaration(declErrors);
     }
     const result = lint(tree, decl, lintOpts);
     if (has('--json')) {
@@ -446,11 +569,15 @@ try {
         console.log('  run `tresridge lint <tree> --all` for every finding, or --json for the machine read');
       }
     }
-    process.exit(result.violations.length ? 1 : 0);
+    exit(result.violations.length ? 1 : 0);
   }
 
-  console.error(USAGE); process.exit(2);
+  if (has('--json')) console.log(JSON.stringify({ ok: false, exit: 2, error: { code: 'unknown-command', detail: `unknown command: ${cmd}`, hints: [] } }, null, 2));
+  console.error(USAGE); exit(2);
 } catch (err) {
-  console.error(`tresridge: ${err.message}`);
-  process.exit(2);
+  // A stack overflow used to surface here as a bare `Maximum call stack size exceeded`
+  // under exit 2, naming neither the tree nor the field. The cycle walk is iterative now,
+  // so this is a guard for whatever comes next: name the phase and keep the code.
+  // `HALT` means `exit()` already reported and scheduled the real exit.
+  if (err !== HALT) fail('internal-error', err.message);
 }

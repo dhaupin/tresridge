@@ -1,4 +1,4 @@
-# tresridge 1.1.0
+# tresridge 1.2.0
 
 The `.tres` relation standard. **One edge grammar + one resolution contract, many hosts**: a tree of records becomes a declared graph, and one lint refuses an undeclared or dangling reference at author time.
 
@@ -128,8 +128,9 @@ The grammar is format-independent. Only the walker and the parser were `.tres`, 
 
 ```js
 export const reader = {
-  name: '.json',
-  walk(root) { /* absolute record paths, recursively */ },
+  name: '.json',   // a label; `ext` is the suffix when the two differ
+  ext: '.json',
+  walk(root) { /* ABSOLUTE record paths, recursively */ },
   parse(file) { /* { id, idDeclared, scriptClass, fields, nested } */ },
 };
 ```
@@ -145,6 +146,18 @@ node bin/cli.mjs lint ./content --reader ./json-reader.mjs
 ```
 
 The module is refused by name if it does not export a reader with `walk` and `parse`, so a typo is a usage error rather than a tree that reads as empty.
+
+The rest of the contract is checked too, because a violation of it used to surface as an
+internal: `fields` that is not a `Map` produced `r.fields.keys is not a function`, and a
+`walk` that returned relative paths produced `ENOENT` on a path that was never a path. Both
+are now refused at the seam, naming the file, the value that came back, and the shape that
+was owed. A `parse` that **throws** is a record that cannot be read - it is reported as
+`unparseable-record` against that file, and a reader that throws for every record is
+refused once, naming the reader rather than the tree.
+
+An edge field is a top-level field or ONE dict level (`entries` or `entries[].item_id`).
+A deeper path is refused by name: it used to fall through to the outer field and judge
+every quoted string inside it.
 
 ### Types
 
@@ -180,7 +193,7 @@ family's sites run - adopted here, not vendored.
 
 ## Status
 
-**v1.1.0 - the reader seam and the type declarations (2026-11-27).** The spec, the front door, and the CLI are on npm: `npx tresridge` needs no checkout. The spec, the front door, and the CLI landed together in v0.1 (2026-11-17). The extraction is proven, and the tool now proves itself: the refusal battery observes every verdict from a real lint run and refuses its own run on dishonesty. The numbers this repo publishes are measured from the committed fixture above, never remembered; the reference deployment's own figures are a dated snapshot in [`labs/`](https://github.com/dhaupin/tresridge/tree/main/labs).
+**v1.2.0 - the hardening cut (2026-11-29).** The spec, the front door, and the CLI are on npm: `npx tresridge` needs no checkout. This cut closes the silent-pass class it was written to refuse - a `virtual` edge that checked nothing, an unquoted `id` that was never read, and a `graph` that wrote no declaration all used to report success; see the CHANGELOG's migration note for the four consumer-visible changes. The spec, the front door, and the CLI landed together in v0.1 (2026-11-17). The extraction is proven, and the tool now proves itself: the refusal battery observes every verdict from a real lint run and refuses its own run on dishonesty. The numbers this repo publishes are measured from the committed fixture above, never remembered; the reference deployment's own figures are a dated snapshot in [`labs/`](https://github.com/dhaupin/tresridge/tree/main/labs).
 
 **M0** spec text - *done* · **M1** the CLI (`lint` / `graph` / `doctor`) - *done* · **M2** conformance harness + npm publish - *done* (the battery and cases ship, and `tresridge@0.9.0` is on the registry, so `npx tresridge` resolves; the tag-driven OIDC lane with provenance attestation takes over at 1.0.0, since this first cut was a manual publish) · **M3** the reference deployment adopts - *designed* · **M4** the site rig (coreforge landing + docs) - *shipped in this branch*.
 

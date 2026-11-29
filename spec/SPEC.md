@@ -188,6 +188,16 @@ The root refusals carry both an exit `2` and a refusal code, because they are th
 that is a usage error *and* a named, documented, gated refusal. A host reading `--json` sees
 the code; a host reading only the exit status sees "you did not give me a tree".
 
+`--json` is a contract on EVERY exit path, not only the clean one. A failure emits
+`{ ok: false, exit, error: { code, detail, hints } }` on stdout, so `JSON.parse(stdout)`
+never fails on a run that failed - a CI gate reads the code, not a parse error. `code` is
+the refusal code when the failure is one (`not-a-tree-root`, `empty-tree`), else a usage
+code naming the class: `usage`, `unknown-command`, `tree-not-found`, `declaration-not-found`,
+`declaration-unparseable`, `rules-not-found`, `rules-invalid`, `reader-not-found`,
+`reader-invalid`, `packs-not-found`, `pack-empty`, `flag-value-missing`, `internal-error`. A declaration that parses but does not validate adds `declarationErrors`
+(a list of shape refusals) and exits `1`; it never dresses a shape defect as a
+`violations[]` row, because `violations` means findings about records.
+
 `doctor --json` emits the summary as data (`{ families, records, edgesInferred, needsDeclaring,
 declaration: { path, edges }, violations, warnings }`) for the same reason `lint --json` exists:
 a host embeds the verdict, and prose is not an interface.
@@ -284,7 +294,7 @@ A host arms a pack with `--packs <dir>` (repeatable), or `opts.packs` in the lib
 tresridge is a **spec and its handler**, not a service. The relation it governs is data at rest - a declaration plus a tree - so the transport question is not "what protocol" but "what does a host exchange, and with what guarantee."
 
 - **The unit of exchange is the declaration** (`relations.json`) and the **verdict** (`lint --json`). Both are plain JSON. Any host in any language can produce one and consume the other.
-- **The verdict is a document, not a log.** `lint --json` emits `{ schemaVersion, families, records, edges, violations, warnings }` with stable codes from the vocabulary, so a consumer (a CI gate, a dashboard, another repo's doctor) reads a code, not a paragraph.
+- **The verdict is a document, not a log.** `lint --json` emits `{ schemaVersion, families, records, edges, violations, warnings }` with stable codes from the vocabulary, so a consumer (a CI gate, a dashboard, another repo's doctor) reads a code, not a paragraph. It leaves whole, too: the process drains stdout before it exits, so a consumer reading a pipe gets parseable JSON however many findings the tree produced.
 - **No network in the core.** The lint reads files and writes JSON. It opens no socket. A host that wants a fleet view composes verdicts; the composition is the host's, and a composer (a `govstruct`-shaped roll-up, a CI matrix) may exist without tresridge depending on it.
 - **Independence.** tresridge may be embedded (import `src/lint.mjs`), invoked (the CLI), or reimplemented (the vocabulary and the conformance cases are language-neutral). A host that reimplements it passes `conformance/cases/` and is conforming; it need not depend on this repo at all.
 
