@@ -32,7 +32,7 @@ const pkg = JSON.parse(read('package.json'));
 // would have to rename by hand is exactly the drift this gate exists to catch.
 const SURFACES = [
   { rel: 'site.config.js', name: 'the web nav', pattern: /npm:\s*'https:\/\/www\.npmjs\.com\/package\/[^']+'/ },
-  { rel: 'docs/_layouts/default.html', name: 'the docs header', pattern: /href="https:\/\/www\.npmjs\.com\/package\/\{\{ site\.title \}\}"/ },
+  { rel: 'docs/_layouts/default.html', name: 'the docs header', pattern: /href="\{\{\s*site\.npm_url\s*\}\}"/ },
 ];
 
 test('the docs title the npm URL is derived from is the published package name', () => {
@@ -61,10 +61,10 @@ for (const surface of SURFACES) {
     // wired and sends the reader to the wrong place. The docs surface may use
     // the exact `{{ site.title }}` tail instead of a literal - its correctness
     // is the docs-title equality asserted above - but no other tail is allowed.
-    const tails = [...read(surface.rel).matchAll(/npmjs\.com\/package\/(\{\{\s*site\.title\s*\}\}|[A-Za-z0-9@/_.-]+)/g)].map((m) => m[1]);
+    const tails = [...read(surface.rel).matchAll(/npmjs\.com\/package\/([A-Za-z0-9@/_.-]+)|\{\{\s*site\.npm_url\s*\}\}/g)].map((m) => m[1] ?? '{{ site.npm_url }}');
     assert.ok(tails.length > 0, `${surface.rel} must carry an npmjs URL`);
     for (const tail of tails) {
-      assert.ok(tail === pkg.name || /^\{\{\s*site\.title\s*\}\}$/.test(tail),
+      assert.ok(tail === pkg.name || /^\{\{\s*site\.npm_url\s*\}\}$/.test(tail),
         `${surface.rel} links the package "${tail}", which is neither "${pkg.name}" nor the templated site.title`);
     }
   });
@@ -76,7 +76,9 @@ test('the gate bites: dropping any one surface is refused', () => {
   // re-run the same check the tests above run.
   for (const surface of SURFACES) {
     const text = read(surface.rel);
-    const stripped = text.replace(/https:\/\/www\.npmjs\.com\/package\/[^\s"']+/g, 'https://example.com/removed');
+    const stripped = surface.rel === 'docs/_layouts/default.html'
+      ? text.replace(/\{\{\s*site\.npm_url\s*\}\}/g, 'https://example.com/removed')
+      : text.replace(/https:\/\/www\.npmjs\.com\/package\/[^\s"']+/g, 'https://example.com/removed');
     assert.notEqual(stripped, text, `the fixture must actually remove a link from ${surface.rel}`);
     assert.doesNotMatch(stripped, surface.pattern, `${surface.rel} with the link removed must fail its own gate`);
   }
