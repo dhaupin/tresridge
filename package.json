@@ -70,7 +70,14 @@
     "conform:packs": "packstruct audit-conformance . --loader \"node scripts/run-packs.mjs {packs}\"",
     "og": "node web/scripts/og-image.mjs --mark-art web/public/og-image-alt.jpg --mark-crop 592,551,900,900",
     "test:reader": "node test/reader.mjs",
-    "build:web": "npm run build --prefix web"
+    "build:web": "npm run build --prefix web",
+    "sync": "coreforge sync",
+    "sync:check": "coreforge sync --check",
+    "build": "npm run build --prefix web",
+    "docs": "cd docs && bundle exec jekyll build",
+    "update": "coreforge update",
+    "update:check": "coreforge update --check",
+    "doctor": "coreforge doctor"
   },
   "keywords": [
     "tres",
@@ -86,7 +93,7 @@
     "url": "git+https://github.com/dhaupin/tresridge.git"
   },
   "devDependencies": {
-    "coreforge": "^1.1.1",
+    "coreforge": "1.1.2",
     "packstruct": "1.1.4"
   },
   "bugs": {
