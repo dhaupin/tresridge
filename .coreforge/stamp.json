@@ -1,5 +1,5 @@
 {
-  "coreforge": "1.1.4",
+  "coreforge": "1.1.5",
   "files": {
     ".github/dependabot.yml": "ac56807565d842352b9734fc4f694274e49f26be98fec3e5a6c78eed35ebee1c",
     ".github/workflows/docs-deploy.yml": "a6b7ddc7a8b7faeef14e25689499b46f22533f0b0d9183b9521b9d9a11964d36",
@@ -15,17 +15,17 @@
     "docs/_data/nav.yml": "36ffe60730a13e7096de5a13b238b93a35ccf8ea6946e3176745a2629164cb4d",
     "docs/_freestruct/inject-brand.html": "e12126223bf8c2e1b3f987909a3902826b06bccdc38e682ae0e4bea705db613b",
     "docs/_includes/apps-menu.html": "08ba028fcc11f42a25ea8403cf12e210637fecd2eb9fb69394eea3ef066b9183",
-    "docs/_layouts/default.html": "5e02445cd7e28486563c7b7812a62be28a3592e66d9ae4654ce8ce101b833295",
+    "docs/_layouts/default.html": "14ff98d5c8a8de28e6f552674131375c82701c230b36a6b9b6228f745d9064e8",
     "docs/cli.md": "bad5b9541be8b318a54a8103eaf675e2544bd726e563e678f6c76a2a0adbe20e",
     "docs/discussions/index.md": "258d3a699e88dafe9f8b53880fe92fe407c8199f685c8db8cdca6cf2dd198663",
     "docs/icon.svg": "9826d31535b91cff2f825263e5136b748a63960dc65d7138ced5329aba0a1e3a",
     "docs/index.md": "4dd63fbd1fcdecdf6ffb986d017f2fc1882de89c908ec0913ec938f7e852ce8a",
     "labs/TASKS.md": "70f133f945ab1c93542ac63dfa8b216cec66ba34ad6e28a983dabde51bcd1d8b",
-    "package.json": "0255711081c7300d67b5bde48312064a2908562a9c5f3362fb80ca4b3a106d00",
+    "package.json": "d8896d9c6578650a8542e29fc44248f20c02fe153c4f3d220d506f6018e636d0",
     "packs/README.md": "b6af19d607ea8b03a6f5692a2771b262e5aa7e1ec93ce7b31d1432ab6bb89a0d",
     "packs/public/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "site.config.js": "2e8a64a20315e2060a22cf6326915537cf9784785471cd826810674219a886b3",
-    "web/index.html": "b11f712a91625ad24150c4f468811257e342bcb965fc7bfefbf6f1740b3b7154",
+    "web/index.html": "707d610092efe39ade7155bdb342cfd0243f80f5c3551905de37a914fd71caab",
     "web/package.json": "5ff62d33f145bb51921c478742fdd97000a4a3d6ae5e28594718952b53c57ad2",
     "web/public/_headers": "ed50a86f387d480edbfa8ef4da7179260193e308e718f0b8f7ae041fa458dd4f",
     "web/public/_redirects": "4d16a62279854a4096f243ec5494e3b98abea1c448a11e87ea3c67678c0b7373",
@@ -56,8 +56,8 @@
     "web/src/pages/Privacy.jsx": "0b38ad719353e871cf1bc640e571c1da46ad20a13c6f30f4088f2b7ddb159329",
     "web/src/pages/Terms.jsx": "9bfb66c613cd33284cc647a4d0111e6f219faa4a003aebd9dd41c4b9c2d809ec",
     "web/src/site.js": "3cf59d7b06a9cda8d2a774f398050754c4e57662e4cb9c6df46644dc52246583",
-    "web/src/styles.css": "ab389e80217996877ecc9f68c829de5a766731da45ade51a4bddb70d15fe8c65",
-    "web/src/theme.js": "c2619b106217c19e11a93406b3444016540b1a9a6791ba4ecba0216c278df5b1",
+    "web/src/styles.css": "ca35e7b676b5f207a4e7bbece60fbf217e6fe3b88043a730c6a3d967ffc0e87e",
+    "web/src/theme.js": "4e21d5b319df811089038886acc4c0fd40ccf8602d1309b61d5746c32fc19e82",
     "web/ssr.config.js": "a429e13a8e5db347ccababf57eeeed80dfc85c8c5f580c014037329f7b8d335d",
     "web/vite.config.js": "e657ae15ab3a640511408832382d146ad3f3061dbc8bbfb4d6c08f93ba0bab35"
   }
