@@ -56,7 +56,9 @@ One convention drafts a declaration:
 > The target family is the last family token in the field name, pluralised.
 > `giver_npc_id` to `npc`, `source_zone_id` to `zones`, `secondary_loot_table_id` to `loot_tables`.
 
-That is inference, and it exists so adoption starts from the tree you already have. It is not the contract: a check that guessed at check time would be exactly the brittleness the lint exists to remove. On the reference deployment the rule drafts 57 of 73 declaration edges and leaves 16 for a human.
+That is inference, and it exists so adoption starts from the tree you already have. It is not the contract: a check that guessed at check time would be exactly the brittleness the lint exists to remove.
+
+On the reference deployment the rule drafts 57 of 73 declaration edge pairs and leaves 16 fields for a human - a dated snapshot measured 2026-11-17 and recorded in `labs/reference-deployment.md`, because a number this repo cannot re-run belongs in a log with its date, not in a gate.
 
 <div class="crosslinks">
 <p><strong>Next:</strong>

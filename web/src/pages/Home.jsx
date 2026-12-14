@@ -131,6 +131,78 @@ export default function Home() {
 
       <section className="section">
         <div className="wrap">
+          <h2>Refusals, not warnings</h2>
+          <p className="sub">
+            An audit that warns is an audit nobody reads. The lint exits <code>0</code> clean,{' '}
+            <code>1</code> on violations, <code>2</code> when the run could not happen at all,
+            so a pipeline branches on the status instead of parsing prose.
+          </p>
+          <div className="grid">
+            <div className="card">
+              <h3><span className="glyph">&#9679;</span>No suppression</h3>
+              <p>
+                There is no <code>--ignore</code>, no <code>--force</code>, and no inline
+                comment that silences a finding. A refusal is excused by a baseline, or it is
+                not excused.
+              </p>
+            </div>
+            <div className="card">
+              <h3><span className="glyph">&#9679;</span>A baseline carries a clock</h3>
+              <p>
+                A known refusal is recorded with a reason and an expiry. Past the date it
+                returns as <code>baseline-expired</code>, and a row that no longer matches is
+                reported as <code>baseline-unmatched</code> so it can be retired.
+              </p>
+            </div>
+            <div className="card">
+              <h3><span className="glyph">&#9679;</span>Every code is data</h3>
+              <p>
+                <code>spec/refusals.json</code> is the one vocabulary and{' '}
+                <code>rules --json</code> prints it, so a host reads the same codes the lint
+                emits. A code that drifts from the spec fails the suite.
+              </p>
+            </div>
+          </div>
+          <pre className="code">{`{ "code": "dangling-ref",
+  "record": "loot_tables/loot_bandit.tres",
+  "field": "currency_id",
+  "reason": "gold resolves at load; tracked in SYN-4471",
+  "expires": "2026-12-31" }`}</pre>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="wrap">
+          <h2>Extend it, do not fork it</h2>
+          <p className="sub">
+            A host almost always has one law the shared grammar cannot know. The way in is a
+            rule or a pack, and two laws bind both: no invented codes, no weakened refusals.
+          </p>
+          <div className="pipeline">
+            <div className="pipe-step">
+              <span className="pipe-n">01</span>
+              <span><strong>A rule module.</strong> <code>--rules ./my-rules.mjs</code> adds
+                findings through the same pipeline the core registry runs, so a host rule and
+                a core rule are judged identically.</span>
+            </div>
+            <div className="pipe-step">
+              <span className="pipe-n">02</span>
+              <span><strong>A packstruct pack.</strong> <code>--packs ./packs</code> carries
+                its own vocabulary, merged before its rules are judged, and every finding is
+                stamped with the pack that made it.</span>
+            </div>
+            <div className="pipe-step">
+              <span className="pipe-n">03</span>
+              <span><strong>The gate on the pack.</strong> <code>lint-packs</code> holds the
+                pack itself to the spec, so a pack naming a code it does not declare fails
+                here instead of in a consumer's CI.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="wrap">
           <h2>What it ships with</h2>
           <p className="sub">Zero runtime dependencies. Measured, not promised.</p>
           <div className="grid">
@@ -186,6 +258,78 @@ export default function Home() {
             A root far above the tree root is refused too, naming the path to try:{' '}
             <span className="ok">not-a-tree-root</span> rather than a silent empty pass.
           </p>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="wrap">
+          <h2>Conformance, in any language</h2>
+          <p className="sub">
+            The unit of exchange is the declaration and the verdict, both plain JSON. A host
+            in another language passes the conformance cases and is conforming; it need not
+            depend on this repo at all.
+          </p>
+          <div className="grid">
+            <div className="card">
+              <h3><span className="glyph">&#9679;</span>10 of 10 v1 cases</h3>
+              <p>
+                <code>packstruct audit-conformance</code> grades the pack layer against the
+                v1 cases. With <code>--claims</code> it reports 9 of 10: the missing case is
+                the env-claims echo, declined by name because no pack in the family declares
+                env claims today.
+              </p>
+            </div>
+            <div className="card">
+              <h3><span className="glyph">&#9679;</span>The fixture is committed</h3>
+              <p>
+                Every published number is measured from <code>conformance/fixture/</code> on
+                each run, and the docs gate refuses a README whose block disagrees with it.
+              </p>
+            </div>
+            <div className="card">
+              <h3><span className="glyph">&#9679;</span>Typed for a TS host</h3>
+              <p>
+                The package ships declarations for every subpath, gated against the runtime
+                exports in both directions, so an export without a type fails the battery
+                instead of a consumer's build.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="wrap">
+          <h2>Read next</h2>
+          <p className="sub">
+            The docs site is the working summary; <code>spec/SPEC.md</code> is normative.
+          </p>
+          <div className="grid">
+            <div className="card">
+              <h3><span className="glyph">&#9679;</span><a href={`${site.docs.url}/what/`}>What it is</a></h3>
+              <p>The three units, the five kinds, and what inference does not decide.</p>
+            </div>
+            <div className="card">
+              <h3><span className="glyph">&#9679;</span><a href={`${site.docs.url}/start/`}>Adopt it</a></h3>
+              <p>Graph the tree you have, confirm the declaration, gate on one lint.</p>
+            </div>
+            <div className="card">
+              <h3><span className="glyph">&#9679;</span><a href={`${site.docs.url}/spec/`}>The v1 grammar</a></h3>
+              <p>The directory contract, the family and edge tables, the resolution rule.</p>
+            </div>
+            <div className="card">
+              <h3><span className="glyph">&#9679;</span><a href={`${site.docs.url}/refusals/`}>The refusals</a></h3>
+              <p>Fifteen named codes, and the baseline that excuses one with a clock.</p>
+            </div>
+            <div className="card">
+              <h3><span className="glyph">&#9679;</span><a href={`${site.docs.url}/recipes/`}>Recipes</a></h3>
+              <p>CI in three shapes, and the four refusals you meet first.</p>
+            </div>
+            <div className="card">
+              <h3><span className="glyph">&#9679;</span><a href={`${site.docs.url}/family/`}>The family</a></h3>
+              <p>Packs, the roster entry, and the shell this site is stamped from.</p>
+            </div>
+          </div>
         </div>
       </section>
     </>

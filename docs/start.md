@@ -62,12 +62,20 @@ npx tresridge lint data/ --reader ./my-reader.mjs
 ```js
 // my-reader.mjs
 export const reader = {
-  walk(root) { /* return [{ family, file, fields }] */ },
-  parse(file) { /* return a Map of field to value */ },
+  name: '.json',                 // a label; `ext` is the suffix when the two differ
+  ext: '.json',
+  walk(root) { /* ABSOLUTE record paths, recursively */ },
+  parse(file) { /* { id, idDeclared, scriptClass, fields, nested } */ },
 }
 ```
 
-Families, ids, edges, and every refusal are unchanged, so a dangling reference in a JSON tree is the same refusal with the same code.
+`fields` is a `Map` of a record's top-level fields and `nested` is a `Map` of outer key to `Map` of inner key to values, which is what a nested edge (`entries.item_id`) reads. The values in both are **raw source text, quotes included** - `'"zn_a"'`, not `'zn_a'` - because that is what the `.tres` parser yields and the id reader scans for quoted values.
+
+That detail is the trap. A reader that returns bare strings parses fine, finds no quoted values, and reports **0 edges and a clean lint**. Nothing errors, and the verdict is honest about an empty input. Build the value with `JSON.stringify(id)`, and run `graph` first to confirm the edges are seen before trusting a clean `lint`.
+
+Everything downstream - families, ids, edges, every refusal - is unchanged, so a dangling reference in a JSON tree is the same refusal with the same code. The module is refused by name when it does not export `walk` and `parse`, when `fields` is not a `Map`, or when `walk` returns a relative path; a `parse` that throws is reported as `unparseable-record` against that file.
+
+The full contract, including what each refusal at the seam names, is in the [CLI page](/tresridge/cli/#the-reader-seam).
 
 <div class="crosslinks">
 <p><strong>Next:</strong>

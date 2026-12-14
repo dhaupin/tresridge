@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added: two pages the docs were missing, and a landing that answers the next question
+
+- `docs/recipes/` - CI in three shapes (GitHub Actions, GitLab, Make), the four refusals a new host meets first and what each one is asking for, a baseline that expires, and the order to adopt a tree that is not `.tres`.
+- `docs/family/` - what membership costs: the roster entry in railyard (order 25, role `arm`), packstruct v1 as both host and producer, the coreforge shell, the synmergia reference deployment, and what tresridge deliberately does not take from the family.
+- The landing gains three sections and a docs map: refusals with a baseline clock, extend-without-forking (rule module, pack, `lint-packs`), and conformance in any language (10/10 v1 cases, 9/10 with claims, the declined env-claims echo named). Its closing section links the six docs pages a reader needs next.
+- `docs/index.md` loses the starter's "Highlighting works out of the box" block - a code-sample section that shipped on a published site - and gains the three commands in order.
+
+### Fixed: the docs pages described a contract the code does not have
+
+- `docs/start.md` and `docs/cli.md` showed a `--reader` module whose `walk` returned `[{ family, file, fields }]` and whose `parse` returned a field map. The real seam is `walk(root) -> absolute paths` and `parse(file) -> { id, idDeclared, scriptClass, fields, nested }`, with values as **raw source text including quotes**. A reader written from the old snippet parses, finds no quoted values, and reports 0 edges and a clean lint - the silent pass the project exists to refuse.
+- `docs/packs.md` matched a rule against `r.fields.get('name')` as if it were a source line; the field map holds the value (`'""'`), so the example could never fire. It now shows the real `ctx` (`tree`, `decl`, `declFamily`, `vocabulary`, `knownFamilies`) and the finding shape.
+- `docs/cli.md` said the tool ships four verbs and that `npx` needs a checkout until publication. It ships five (`lint`, `graph`, `doctor`, `rules`, `lint-packs`), the package is on the registry, and `lint-packs`, `--reader`, `--packs`, `--all`, and `--json`-on-failure are documented.
+- `docs/what.md` cites the 57-of-73 figure's receipt: a dated snapshot in `labs/reference-deployment.md`, not a number this repo gates.
+
+### Changed: the root docs match the roster and the release lane
+
+- `README.md` said tresridge "is **not a member of the family roster**" and had "no `members/tresridge.json`". It has been a member since family pack 1.6.0 - the entry is `packs/public/family/members/tresridge.json` in railyard, order 25, role `arm`. The section now says so, links the roster, govstruct's grammar, packstruct, coreforge, synmergia, and Creadev.org, and the milestone line stops calling M3 "designed" and M4 "shipped in this branch".
+- `AGENTS.md` moves the roster to railyard (govstruct owns the grammar), states that 1.2.0 went out on the governed lane, and adds the docs-surface conventions: the nav is the sidebar, two tables are generated (`docs:write` / `docs:check`), a number that cannot be re-run belongs in `labs/` with its date, and in-page links carry the `/tresridge/` baseurl.
+- `DEPLOY.md` moves the roster entry from govstruct to railyard, marks the 0.x manual lane as history with the governed tag lane as the live path, and documents the two deploy lanes (Cloudflare Pages for the landing, GitHub Pages for the docs).
+- `CONTRIBUTING.md` says staging is where work lands (promote to main), documents the generated blocks, and corrects "tresridge has no pack surface" - it ships `packs/public/godot-shapes/`, so the pack semver rule applies to that pack.
+
 ### Added: the docs site is finished
 
 - Eight pages under `docs/`: `what/`, `why/`, `start/`, `spec/`, `refusals/`, `packs/`, `status/`, `about/`. The sidebar groups are Getting Started, Reference, and Project, and `docs/index.md` closes with a page map instead of the starter's "how to edit nav.yml" stub.
