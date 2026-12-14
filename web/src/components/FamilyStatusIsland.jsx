@@ -12,17 +12,8 @@
  * default PASS. One bad sibling degrades only its own row.
  */
 import { useEffect, useState } from 'react'
+import FAMILY_STATUS_ORIGINS from '../familyStatus.js'
 
-const SIBLINGS = [
-  { name: 'tresridge', origin: 'https://tresridge.creadev.org', page: 'https://tresridge.creadev.org/status' },
-  { name: 'eyestruct', origin: 'https://eyestruct.creadev.org', page: 'https://eyestruct.creadev.org/status' },
-  { name: 'poststruct', origin: 'https://poststruct.creadev.org', page: 'https://poststruct.creadev.org/status' },
-  { name: 'packstruct', origin: 'https://packstruct.creadev.org', page: 'https://packstruct.creadev.org/status' },
-  { name: 'crashtest', origin: 'https://crashtest.creadev.org', page: 'https://crashtest.creadev.org/status' },
-  { name: 'govstruct', origin: 'https://govstruct.creadev.org', page: 'https://govstruct.creadev.org/status' },
-  { name: 'gamestruct', origin: 'https://gamestruct.creadev.org', page: 'https://gamestruct.creadev.org/status' },
-  { name: 'memstruct', origin: 'https://memstruct.creadev.org', page: 'https://memstruct.creadev.org/status' },
-]
 
 function legSummary(legs) {
   // One line per leg, built from the file's own numbers - the island never
@@ -37,18 +28,19 @@ export default function FamilyStatusIsland() {
     const ctrl = new AbortController()
     ;(async () => {
       const settled = await Promise.all(
-        SIBLINGS.map(async (s) => {
+        FAMILY_STATUS_ORIGINS.map(async (origin) => {
+          const name = new URL(origin).hostname.split('.')[0]
           try {
-            const res = await fetch(`${s.origin}/status.json`, { signal: ctrl.signal })
+            const res = await fetch(`${origin}/status.json`, { signal: ctrl.signal })
             if (!res.ok) throw new Error(`HTTP ${res.status}`)
             const data = await res.json()
             if (data.schema !== 1 || data.contract !== 'family-status@1') {
               throw new Error(`unsupported dialect${data && data.contract ? ` (${data.contract})` : ''}`)
             }
-            return { name: s.name, page: data.site || s.page, ok: true, data }
+            return { name, page: data.site || `${origin}/status`, ok: true, data }
           } catch (err) {
             if (ctrl.signal.aborted) return null
-            return { name: s.name, page: s.page, ok: false, error: String(err.message || err) }
+            return { name, page: `${origin}/status`, ok: false, error: String(err.message || err) }
           }
         }),
       )
