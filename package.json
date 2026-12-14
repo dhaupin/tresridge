@@ -73,11 +73,12 @@
     "build:web": "npm run build --prefix web",
     "sync": "coreforge sync",
     "sync:check": "coreforge sync --check",
-    "build": "npm run build --prefix web",
+    "build": "coreforge build",
     "docs": "cd docs && bundle exec jekyll build",
     "update": "coreforge update",
     "update:check": "coreforge update --check",
-    "doctor": "coreforge doctor"
+    "doctor": "coreforge doctor",
+    "build:verify": "coreforge build --verify"
   },
   "keywords": [
     "tres",
@@ -93,7 +94,7 @@
     "url": "git+https://github.com/dhaupin/tresridge.git"
   },
   "devDependencies": {
-    "coreforge": "1.1.6",
+    "coreforge": "1.5.1",
     "packstruct": "1.1.4"
   },
   "bugs": {

@@ -40,9 +40,20 @@ export default {
   keywords:
     'tresridge, tres, godot, relations, graph, spec, lint, dangling-reference, docs, landing-page, prerender, react, vite',
 
+  // AI-crawler policy: prestruct writes dist/robots.txt from this block.
+  robots: { aeo: { aiBots: 'allow' } },
+
   // The maker line + org (footer + the docs layout's provenance row).
   maker: { label: 'Creadev.org', url: 'https://creadev.org' },
   org: { name: 'Creadev.org', url: 'https://creadev.org' },
+
+  // The site's profile and mount point. `static` drops the client bundle and
+  // prerenders only; this tree ships the React landing, so it is a full site.
+  profile: 'site',
+  mount: {
+    path: '/',
+    mode: 'root',
+  },
 
   // --- docs ---------------------------------------------------------------
   // docsUrl is the full public docs URL; docsHost is the Jekyll `url` (the
@@ -58,11 +69,29 @@ export default {
   // The two axes as data. themeKey/schemeKey are protocol constants shared by
   // the pre-paint bootstrap, both switches, and the docs layout - they are NOT
   // brand, so they stay stable across rebrands.
+  layout: {
+    kit: 'default',
+  },
+
   theme: {
+    pack: 'default',
     themeKey: 'site-theme',
     schemeKey: 'site-paint-scheme',
     defaultMode: 'light',
     defaultScheme: 'petrol',
+  },
+
+  // --- build lifecycle (the site's engine runs inside tresridge) ----------
+  build: {
+    prebuild: [],
+    check: [],
+    verify: [],
+  },
+
+  // --- performance budget (gzip KB) ----------------------------------------
+  performance: {
+    jsKb: 200,
+    cssKb: 30,
   },
 
   // --- nav vocabulary -----------------------------------------------------
