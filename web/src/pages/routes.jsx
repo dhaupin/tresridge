@@ -8,11 +8,23 @@
  * Site-owned: `update` never overwrites this file.
  */
 import Home from './Home.jsx'
+import Why from './Why.jsx'
+import What from './What.jsx'
+import Start from './Start.jsx'
+import Packs from './Packs.jsx'
+import About from './About.jsx'
+import Status from './Status.jsx'
 import Terms from './Terms.jsx'
 import Privacy from './Privacy.jsx'
 
 export const routes = [
   { path: '/', element: <Home /> },
+  { path: '/start', element: <Start /> },
+  { path: '/why', element: <Why /> },
+  { path: '/what', element: <What /> },
+  { path: '/packs', element: <Packs /> },
+  { path: '/about', element: <About /> },
+  { path: '/status', element: <Status /> },
   { path: '/terms', element: <Terms /> },
   { path: '/privacy', element: <Privacy /> },
 ]
