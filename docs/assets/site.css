@@ -1,1 +1,5 @@
 /* site.css - this tree's own styles. coreforge sync wrote this stub once and never touches it again; the shell loads it after its own stylesheets. */
+
+/* The docs footer link line (Next: ...), the family's crosslink shape. */
+.crosslinks { border-top: 1px solid var(--rule, #d6dac8); margin-top: 2.5rem; padding-top: 1.25rem; color: var(--ink-soft); font-size: 0.92rem; }
+.crosslinks p { margin: 0; }

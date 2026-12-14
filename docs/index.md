@@ -43,6 +43,13 @@ npx tresridge graph data/ --out relations.json
 npx tresridge lint data/ --decl relations.json
 ```
 
-## The sidebar nav
+## Where to go next
 
-Sidebar sections come from `docs/_data/nav.yml`: a list of groups, each with a `title` and an `items` list of `{title, url}` entries.
+- [What tresridge is](/tresridge/what/): the three units, the five kinds, and what inference does.
+- [Why it exists](/tresridge/why/): the failure classes, and why a refusal beats a warning.
+- [Adopt it in three steps](/tresridge/start/): graph, declare, lint, with the exit contract and the reader seam.
+- [The v1 grammar](/tresridge/spec/): the directory contract, the family and edge tables, the resolution rule.
+- [The refusal vocabulary](/tresridge/refusals/): every code, its severity, and how a baseline excuses one.
+- [Packs and host rules](/tresridge/packs/): extending the lint without forking it.
+- [The CLI](/tresridge/cli/): the verbs, the flags, and the exit codes.
+- [Status](/tresridge/status/) and [about](/tresridge/about/): where the project stands, and what it refuses to be.

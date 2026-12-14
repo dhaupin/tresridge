@@ -116,6 +116,9 @@ html[data-theme="light"] .theme-switch .icon-moon { display: block; }
 
 /* --- hero --- */
 .hero { padding: var(--space-26) 0 var(--space-20); }
+/* The lockup is a mark above the headline, not a banner. Uncapped it renders at its
+   1540px intrinsic width and pushes the h1 off a phone screen. */
+.hero-lockup { display: block; width: 100%; max-width: 26rem; height: auto; margin: 0 0 var(--space-16); border-radius: var(--radius-6); }
 .eyebrow { font-size: var(--text-6); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); margin: 0 0 var(--space-10); }
 .hero h1 { font-size: clamp(var(--text-18), 5vw, var(--text-20)); line-height: var(--leading-tight); margin: 0 0 var(--space-11); font-weight: 800; letter-spacing: -0.01em; }
 .hero .accent { color: var(--accent); }

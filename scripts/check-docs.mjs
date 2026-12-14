@@ -89,12 +89,17 @@ if (m.declErrors) problems.push(`the fixture declaration does not validate (${m.
 if (m.violations) problems.push(`the fixture tree does not lint clean (${m.violations} violation(s))`);
 if (m.warnings) problems.push(`the fixture tree does not lint clean (${m.warnings} warning(s))`);
 
-/** Swap the generated block into a file, between the markers. */
-function replaceBlock(text, next) {
-  const start = '<!-- BEGIN GENERATED: fixture measurement -->';
-  const end = '<!-- END GENERATED: fixture measurement -->';
+/** Swap a generated block into a file, between its named markers. */
+function replaceBetween(text, name, next) {
+  const start = `<!-- BEGIN GENERATED: ${name} -->`;
+  const end = `<!-- END GENERATED: ${name} -->`;
   if (!text.includes(start) || !text.includes(end)) return null;
   return text.replace(new RegExp(`${start}[\\s\\S]*?${end}`), next);
+}
+
+/** Swap the fixture-measurement block into a file. */
+function replaceBlock(text, next) {
+  return replaceBetween(text, 'fixture measurement', next);
 }
 
 const targets = ['README.md'];
@@ -110,6 +115,34 @@ for (const rel of targets) {
   if (next === text) continue;
   if (WRITE) { writeFileSync(path, next); console.log(`  ${rel}: generated block rewritten`); }
   else problems.push(`${rel} publishes numbers that disagree with the fixture (run \`node scripts/check-docs.mjs --write\`)`);
+}
+
+// docs/refusals.md publishes the codes too. The spec's own table is generated from
+// spec/refusals.json, and a hand-kept second copy is the drift this repo already
+// paid for once, so this page is generated from the same file.
+{
+  const rel = 'docs/refusals.md';
+  const path = join(ROOT, rel);
+  if (!existsSync(path)) problems.push(`${rel} is missing`);
+  else {
+    const vocab = JSON.parse(readFileSync(join(ROOT, 'spec', 'refusals.json'), 'utf8'));
+    const rows = vocab.codes.map((c) => `| \`${c.code}\` | ${c.severity} | ${c.section} | ${c.detail} |`);
+    const next = [
+      '<!-- BEGIN GENERATED: refusal vocabulary -->',
+      '',
+      `| Code | Severity | Spec | Fires when |`,
+      '|---|---|---|---|',
+      ...rows,
+      '',
+      '<!-- END GENERATED: refusal vocabulary -->',
+    ].join('\n');
+    const text = readFileSync(path, 'utf8');
+    const swapped = replaceBetween(text, 'refusal vocabulary', next);
+    if (swapped === null) problems.push(`${rel} has no BEGIN/END GENERATED: refusal vocabulary block`);
+    else if (swapped === text) { /* current */ }
+    else if (WRITE) { writeFileSync(path, swapped); console.log(`  ${rel}: refusal vocabulary rewritten`); }
+    else problems.push(`${rel} publishes a vocabulary that disagrees with spec/refusals.json (run \`node scripts/check-docs.mjs --write\`)`);
+  }
 }
 
 // README.md is the registry page. npm publishes only `files`, so a relative link to
