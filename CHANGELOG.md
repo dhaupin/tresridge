@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed (2026-12-14)
+
+- **The shell is coreforge 1.5.1 (was 1.1.6).** `coreforge update` took the four minor cuts at once: the docs layout and landing components are the current shell, the theme pack is a resolved pack rather than scheme blocks inline in `styles.css`, `docs/assets/site.css` is the site's own stylesheet seam, and `docs/shell-cli.md` carries the shell's CLI reference while `docs/cli.md` stays tresridge's own. The census went `forked (399 lines)` to `template`, `doctor` is 26 gates with 0 fails, and the build prerenders 3/3 pages.
+
+  Three files the update cannot seed were authored by hand, because the shell's 1.5 entry points import them and `pages/` is site-owned: `web/src/pages/routes.jsx` (the route table the shell now renders instead of a built-in list), `pages/layout.jsx` (empty slots), `pages/shell.jsx` (empty ShellBefore/ShellAfter), `pages/nav.js` (empty extras), plus `pages/seo.js` and `web/src/pages.css`. An adopter on 1.1.x that only runs `update` gets a build that fails on those imports - that gap is filed on coreforge.
+
+  `web/public/_headers` is unchanged and still site-owned. The `site.config.js` gained the keys 1.2-1.5 expect (`robots`, `profile`, `mount`, `layout`, `theme.pack`, `build`, `performance`) at their documented defaults.
 ### Changed (2026-12-02)
 
 - **Agent time is a house rule.** `AGENTS.md` carries the maintainer policy near the top: stop when done, stop when stuck, spend budget on understanding, leave the trail. It is prose policy, not a battery check (railyard#125).
