@@ -3,30 +3,23 @@ permalink: cli/
 layout: default
 title: The tresridge CLI
 description: The lint, graph, doctor, and rules verbs - how a tree is read, how a declaration is derived, and how a dangling reference is refused.
-nav_order: 2
+nav_order: 7
 ---
 
 # The tresridge CLI
 
-tresridge is a zero-dependency lint you run from a checkout or from npm. It
-ships four verbs: three read or judge a tree, and one prints the refusal
-vocabulary. Exit contract: `0` clean, `1` violations, `2` usage.
+tresridge is a zero-dependency lint you run from a checkout or from npm. It ships five verbs: three read or judge a tree, one prints the refusal vocabulary, and one holds a packstruct pack to the same spec. Exit contract: `0` clean, `1` violations, `2` usage.
 
-The examples below use `npx tresridge`; until the package is published, run the
-same lines as `node bin/cli.mjs` from a checkout.
+The examples below use `npx tresridge`, which resolves from the registry. From a checkout, substitute `node bin/cli.mjs` for `npx tresridge` in every line - same verbs, same exit codes, no install and no dependencies.
 
 ```bash
-npx tresridge lint <tree> [--decl <file>] [--rules <module>] [--json]
-npx tresridge graph <tree> [--out <file>] [--against <file>] [--json]
-npx tresridge doctor <tree> [--decl <file>] [--rules <module>]
+npx tresridge lint <tree> [--decl <file>] [--rules <module>] [--reader <module>] [--packs <dir>]... [--json] [--all]
+npx tresridge graph <tree> [--out <file>] [--against <file>] [--reader <module>] [--json]
+npx tresridge doctor <tree> [--decl <file>] [--rules <module>] [--reader <module>] [--packs <dir>]... [--json]
 npx tresridge rules [--json]
+npx tresridge lint-packs [<packs-dir>] [--deep] [--json]
 npx tresridge --version
 ```
-
-The package is on the registry at [npmjs.com/package/tresridge](https://www.npmjs.com/package/tresridge),
-so `npx tresridge` resolves from any machine. From a checkout, substitute
-`node bin/cli.mjs` for `npx tresridge` in every line above - same verbs, same exit
-codes, no install and no dependencies.
 
 ## The verbs
 
@@ -36,6 +29,7 @@ codes, no install and no dependencies.
 | `graph` | infer a first-draft declaration from the tree (writes a draft). |
 | `doctor` | lint plus the graph residue, and a summary of what needs declaring. |
 | `rules` | list the refusal vocabulary ([`spec/refusals.json`](https://github.com/dhaupin/tresridge/blob/main/spec/refusals.json)), one source. |
+| `lint-packs` | check a packstruct pack (or a packs root) against the spec: manifest grammar, entry contract, and every code it declares. `--deep` also runs the pack's own checks over its fixtures. |
 
 ## The contract root
 
@@ -120,8 +114,7 @@ npx tresridge lint data/ --decl relations.json
 # 0 violation(s), 0 warning(s)
 ```
 
-`--json` returns the whole verdict as data: `{ families, records, edges,
-violations, warnings }`.
+`--json` returns the whole verdict as data: `{ families, records, edges, violations, warnings }`. A failure is data too: every exit path emits `{ ok, exit, error: { code, detail, hints } }` on stdout, so a gate parses a refusal code where it would otherwise parse a stack trace.
 
 Output is capped at 20 findings per refusal code, with a line counting the rest;
 `--all` prints every one and `--json` is always unbounded. The cap is per code,
@@ -175,6 +168,27 @@ npx tresridge doctor data/ --decl relations.json
 reports a malformed one as `DECL` errors (exit `1`). It is the first verb a host
 runs, so a summary over a tree it never judged would be the most convincing
 possible silent pass. `--json` emits the same summary as data.
+
+## The reader seam
+
+`--reader <module>` replaces the walker and the parser, for a tree whose records are not `.tres`. The grammar does not change: a family is still a directory, an id is still a filename stem, an edge is still a field, and every refusal is the same code.
+
+```js
+export const reader = {
+  name: '.json',
+  ext: '.json',
+  walk(root) { /* absolute record paths */ },
+  parse(file) { /* { id, idDeclared, scriptClass, fields, nested } */ },
+};
+```
+
+`fields` and `nested` are `Map`s holding **raw source text, quotes included** (`'"zn_a"'`). A reader that returns bare strings reports 0 edges and a clean lint, which is why `graph` is the check to run first.
+
+The seam refuses by name rather than throwing an internal: a module without `walk`/`parse`, a `fields` that is not a `Map`, a `walk` that returns a relative path, and a `parse` that throws (reported as `unparseable-record` against that file, and once naming the reader when it throws for every record).
+
+## Packs: `--packs` and `lint-packs`
+
+`--packs <dir>` takes a packstruct pack, or a packs root whose children are packs, and is repeatable. A pack carries its own vocabulary, merged before its rules run, and a pack declaring a `requires` token the run root does not provide is skipped by name. `lint-packs` judges the pack itself rather than the tree, so a pack that names a code it does not declare fails here instead of in a consumer's CI.
 
 ## The vocabulary: `rules`
 

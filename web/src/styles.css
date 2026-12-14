@@ -233,6 +233,8 @@ html[data-theme="light"] .theme-switch .icon-moon { display: block; }
 }
 .card h3 { margin: 0 0 var(--space-7); font-size: var(--text-11); }
 .card h3 .glyph { color: var(--accent); margin-right: var(--space-5); }
+.card h3 a { color: var(--accent); text-decoration: none; }
+.card h3 a:hover, .card h3 a:focus-visible { text-decoration: underline; }
 .card p { margin: 0; color: var(--ink-soft); font-size: var(--text-9); }
 
 /* Inline code inside a card/sub: a token-colored chip on the code-bg. */

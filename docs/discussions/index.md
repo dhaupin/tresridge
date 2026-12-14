@@ -3,6 +3,7 @@ permalink: discussions/
 layout: default
 title: Release Posts
 description: The release-post system - one announcing-vX.Y.Z.md per release, discussions-ready, lint-gated like every other docs surface.
+nav_order: 15
 ---
 
 # Release posts

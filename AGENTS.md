@@ -5,10 +5,12 @@
 - **Name:** tresridge (the `.tres` relation standard)
 - **Repo:** dhaupin/tresridge
 - **Core law:** declare the edge, resolve or refuse
-- **Owner:** synmergia. tresridge is a **member of the struct family** (govstruct
-  member `tresridge`, role `arm`) and the **first production consumer is synmergia**,
-  the Godot MMORPG whose tree it was drawn from. Membership is a roster fact; the
-  consumer is a deployment fact. Neither is inferred from the other.
+- **Owner:** synmergia. tresridge is a **member of the struct family** - roster entry
+  `packs/public/family/members/tresridge.json` in **railyard** (order 25, role `arm`),
+  with govstruct owning the grammar that validates and renders that roster - and the
+  **first production consumer is synmergia**, the Godot MMORPG whose tree it was drawn
+  from. Membership is a roster fact; the consumer is a deployment fact. Neither is
+  inferred from the other, and neither is restated in this repo.
 - **Family arm:** tresridge speaks [packstruct](https://github.com/dhaupin/packstruct)
   v1 as both a HOST (it loads packs and runs their checks) and a PRODUCER
   (`packs/public/`). It is a `check`-profile host, so its packs are check packs.
@@ -179,6 +181,27 @@ family membership: the rig is `coreforge`, the tool is ours.
   `literal` row would claim the field is not a reference at all, which is false for the
   23 titles where it is.
 
+## The docs surface (authoring conventions)
+
+- **`docs/_data/nav.yml` is the sidebar**, in three groups (Getting Started, Reference,
+  Project). A new page is a `permalink` with a trailing slash, a `title`, a `description`,
+  and a `nav_order`, plus one nav row - a page that is not in the nav is invisible even
+  when it deploys.
+- **Two blocks are generated, never hand-written.** `<!-- BEGIN/END GENERATED: fixture
+  measurement -->` in the README and `<!-- BEGIN/END GENERATED: refusal vocabulary -->` in
+  `docs/refusals.md` are rewritten by `npm run docs:write` and refused on drift by
+  `npm run docs:check` (inside `check:tool`). Editing either table by hand is the drift
+  this repo already paid for once.
+- **A number that cannot be re-run does not belong on a page.** The fixture figures are
+  measured every run; the reference deployment's figures are a dated snapshot in `labs/`
+  with its unit and its date, and the page links to it instead of restating a gate.
+- **The landing page and the docs pages are different jobs.** The landing sells the
+  failure and the adoption path in one screen; the docs carry the contract, the recipes,
+  and the vocabulary. Copy that appears on both must agree, so a claim changes in both
+  places or in neither.
+- **Links:** in-page links use `/tresridge/<page>/` (the docs baseurl), never a bare
+  `/<page>/`; the coreforge link gate refuses the ones that 404.
+
 ## Release
 
 - 0.9.x was the manual lane (`npm publish` by a human). 0.9.0 shipped this way on
@@ -197,6 +220,9 @@ family membership: the rig is `coreforge`, the tool is ours.
   bytes and integrity, minus the attestation this lane cannot produce.
 - CHANGELOG.md is Keep-a-Changelog. The top section is the version actually on npm;
   an `[Unreleased]` heading over a released tree is a claim the gates do not catch.
+- **Current state:** 1.2.0 is the published version and every cut since 1.0.0 went out on
+  the governed lane (`v*` tag -> OIDC publish -> release object -> verify). The 0.x text
+  above is history, not the live path.
 
 ## Branches
 
@@ -208,11 +234,18 @@ family membership: the rig is `coreforge`, the tool is ours.
   branch (`main`) and the update skips the one place it gets validated. Any future bot or
   generator that opens PRs needs the same line, or it is bypassing the flow by default.
 
-## Family model (referenced, not joined)
+## Family (joined)
 
-- The conventions are borrowed from the struct family: [packstruct](https://github.com/dhaupin/packstruct)
-  (the spec arm), [memstruct](https://github.com/dhaupin/memstruct) (the spec+handler
-  sibling whose layout this repo mirrors), [govstruct](https://github.com/dhaupin/govstruct)
-  (the roster - which deliberately does NOT list tresridge).
+- The roster is read, not restated: **railyard** holds `packs/public/family/members/tresridge.json`
+  (order 25, role `arm`, `needs: packstruct >=1`), **govstruct** owns the grammar that validates
+  and renders it, and **railyard** mounts the member for orchestration. A change to membership,
+  blurb, order, or clause is a PR to railyard, never an edit here.
+- The conventions are the struct family's: [packstruct](https://github.com/dhaupin/packstruct)
+  (the pack spec this repo speaks as host and producer), [memstruct](https://github.com/dhaupin/memstruct)
+  (the spec+handler sibling whose layout this repo mirrors), [coreforge](https://github.com/dhaupin/coreforge)
+  (the shell the site is stamped from).
 - The interop law: no host imports a sibling to check a sibling; it invokes the sibling's
   public CLI.
+- Everything the family ships is proven against [Creadev.org](https://creadev.org); the
+  docs site records the interop story on `docs/family.md`, so the next agent edits the page
+  rather than re-deriving it.

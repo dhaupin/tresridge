@@ -3,7 +3,7 @@ permalink: status/
 layout: default
 title: Where the project stands
 description: "Version 1.2.0 on npm, a language-neutral conformance harness, a reader seam for trees that are not .tres, and the non-goals the project keeps on purpose."
-nav_order: 8
+nav_order: 13
 ---
 
 # Where the project stands
