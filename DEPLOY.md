@@ -1,8 +1,9 @@
 # DEPLOY.md - the release runbook
 
-tresridge is a **synmergia project**. It ships two things: the `tresridge` CLI on npm, and the
-landing plus docs site at `tresridge.creadev.org` / `docs.creadev.org/tresridge`. There is no
-database, no key, and no server.
+tresridge is a **synmergia project** and a member of the struct family (roster entry in
+railyard, `packs/public/family/members/tresridge.json`). It ships two things: the `tresridge`
+CLI on npm, and the landing plus docs site at `tresridge.creadev.org` /
+`docs.creadev.org/tresridge`. There is no database, no key, and no server.
 
 The site half is a **coreforge rig** (see `site.config.js`): one identity file, a `sync` verb
 that fans it out, and a brand census that proves no identity literal hid anywhere else. The
@@ -10,13 +11,22 @@ tool half is the standard itself (`bin/`, `src/`, `spec/`), unchanged by the rig
 
 ## 1. The release ladder
 
+The live lane is the governed one: **1.0.0+ takes a tag `vX.Y.Z`** and runs the full ladder -
+OIDC publish with provenance, the release object, then verify against the served tarball.
+1.2.0 is the current published version and every cut since 1.0.0 went out this way. The order
+is **staging -> PR -> main -> tag**, never a tag on a branch.
+
+The 0.x lane below is kept as history, because it is why the ship lane exists and because a
+future package name will hit the same wall: npm Trusted Publishing is configured per existing
+package, so the very first publish cannot be OIDC.
+
 - **0.x.y** - the manual lane. A human runs `npm publish` from a clean `main`; the OIDC lane
   refuses to be the *first* publisher of a 0.x. Once the registry serves that version, a
   `vX.Y.Z` tag runs `publish.yml` for the release object and the verify ladder, so a 0.x cut
   is still proof-carrying. The lane never publishes a 0.x itself.
 - **1.0.0+** - takes a tag `vX.Y.Z` and the full governed lane: OIDC publish, release, verify.
 
-The order for a 0.x cut is therefore **publish, then tag**:
+The order for a 0.x cut was therefore **publish, then tag**:
 
 ```
 npm run check            # the battery (prepublishOnly runs it again)
@@ -97,13 +107,20 @@ git status        # clean tree
 
 - **No `adapter/`.** There is no adapter directory in the family and none here.
 
-The family roster entry lives in **govstruct** (`members/tresridge.json`), not in this repo -
-a member declares its roles where the roster is read, so the roster cannot disagree with
-itself across repos. `railyard` mounts the member for orchestration.
+The family roster entry lives in **railyard** (`packs/public/family/members/tresridge.json`),
+not in this repo - a member declares its roles where the roster is read, so the roster cannot
+disagree with itself across repos. **govstruct** owns the grammar that validates and renders
+that roster, and **railyard** mounts the member for orchestration. A membership change is a PR
+to railyard.
 
 ## 5. CI
 
 `.github/workflows/test.yml` runs two jobs. The **tool battery** runs `npm run check:tool` on
-Node 20 and 22. The **site battery** runs `npm run site:check`, `npm run site:sync:check`, the
-web build, and the Jekyll docs build. The reference deployment wires its own lane against a
-pinned commit.
+Node 20 and 22 (battery, types, packs, reader, matrix, vocabulary, docs, ship). The **site
+battery** runs `npm run site:check`, `npm run site:sync:check`, the web build, and the Jekyll
+docs build. The reference deployment wires its own lane against a pinned commit.
+
+Two deploy lanes follow a merge: the landing goes to Cloudflare Pages (production on `main`,
+preview on `staging`) and the docs go to GitHub Pages (`docs-deploy.yml`, `main` only). The
+docs job is `skipping` on pull requests by design - it builds and gates there, and publishes
+only from the trunk.

@@ -3,7 +3,7 @@ permalink: packs/
 layout: default
 title: Packs and host rules
 description: "A host extends the lint by adding rules, never by forking it. Host modules and packstruct packs run through the same pipeline under two laws: no invented codes, no weakened refusals."
-nav_order: 7
+nav_order: 9
 ---
 
 # Packs and host rules
@@ -17,18 +17,25 @@ A host almost always has one law the shared grammar cannot know about: a naming 
 ```js
 // my-rules.mjs
 export const rules = [
-  { code: 'my-project/no-empty-name', severity: 'violation', scope: 'tree',
+  {
+    code: 'my-project/no-empty-name',
+    severity: 'violation',
+    scope: 'tree',
     run(ctx) {
-      const out = []
+      const out = [];
       for (const r of ctx.tree.records) {
-        if (/^name\s*=\s*""/.test(r.fields.get('name') || '')) {
-          out.push({ code: 'my-project/no-empty-name', record: r.file, detail: 'name is empty' })
+        // field values are raw source text, quotes included: '""' is an empty string
+        if ((r.fields.get('name') || '').trim() === '""') {
+          out.push({ code: 'my-project/no-empty-name', record: r.file, detail: 'name is empty' });
         }
       }
-      return out
-    } },
-]
+      return out;
+    },
+  },
+];
 ```
+
+`ctx` carries `tree` (families, records, edges), `decl` (the declaration being enforced), `declFamily` (family key to family row), `vocabulary` (the codes this run accepts), and `knownFamilies` (a Set of family keys). A finding is `{ code, record, field?, target?, detail }`, and its `code` must be one of those vocabulary entries.
 
 ```bash
 npx tresridge lint data/ --rules ./my-rules.mjs
@@ -53,7 +60,9 @@ npx tresridge lint-packs ./packs --deep           # check the packs against the 
 
 A directory carrying `pack.json` is one pack. Any other directory is a packs root whose children are packs. A pack declaring a `requires` token the run root does not provide is skipped by name, never silently dropped.
 
-`packs/public/` in this repo is the reference shape, and it ships in the npm package. It is the same artifact the wider struct family reads, so one pack serves tresridge and its neighbours.
+`packs/public/godot-shapes/` in this repo is the reference shape, and it ships in the npm package. Its `pack.json` is packstruct's manifest plus two tresridge keys - `adds`, the codes it contributes, and `vocabulary`, the file carrying them - and its entry module exports the same array as `checks` (what tresridge reads) and as the default export (what packstruct's `check` profile reads), so one artifact serves both consumers without a copy that can drift.
+
+`lint-packs` is the gate for the pack itself: it checks the manifest grammar, the entry contract, and that every code the pack names is one it declares. A pack that passes here can still be refused by a tree that does not provide its `requires` token - that is a skip by name, not a failure.
 
 <div class="crosslinks">
 <p><strong>Next:</strong>

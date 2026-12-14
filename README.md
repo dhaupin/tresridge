@@ -9,7 +9,7 @@ The `.tres` relation standard. **One edge grammar + one resolution contract, man
 [npm](https://www.npmjs.com/package/tresridge) ·
 [Creadev.org](https://creadev.org)
 
-The docs site is the working summary: [what it is](https://docs.creadev.org/tresridge/what/), [why it exists](https://docs.creadev.org/tresridge/why/), [adopt it](https://docs.creadev.org/tresridge/start/), [the grammar](https://docs.creadev.org/tresridge/spec/), [the refusal vocabulary](https://docs.creadev.org/tresridge/refusals/), [packs](https://docs.creadev.org/tresridge/packs/), [status](https://docs.creadev.org/tresridge/status/).
+The docs site is the working summary: [what it is](https://docs.creadev.org/tresridge/what/), [why it exists](https://docs.creadev.org/tresridge/why/), [adopt it](https://docs.creadev.org/tresridge/start/), [the grammar](https://docs.creadev.org/tresridge/spec/), [the refusal vocabulary](https://docs.creadev.org/tresridge/refusals/), [packs](https://docs.creadev.org/tresridge/packs/), [recipes](https://docs.creadev.org/tresridge/recipes/), [the family it speaks](https://docs.creadev.org/tresridge/family/), [status](https://docs.creadev.org/tresridge/status/).
 
 **Transport, today:** `.tres` is the default, and the reader is a seam. The grammar was always format-independent - a family is a directory, an id is a filename stem, an edge is a field - and `--reader <module>` now replaces the walker and the parser, so a host that keeps its records in JSON lints the real tree instead of a converted copy. Families, ids, edges, and every rule are unchanged, so a dangling reference in a JSON tree is the same refusal. See [linting a tree that is not `.tres`](#linting-a-tree-that-is-not-tres).
 
@@ -118,7 +118,7 @@ node bin/cli.mjs lint <tree> --packs ./packs/public      # a packstruct pack, or
 
 Two laws bind a host rule: it may not invent a code (the code MUST be in the vocabulary it was handed), and it may not weaken a standing refusal (host rules ADD findings).
 
-A **pack** is the durable form: a directory with a `pack.json` and an entry module, per [packstruct](https://github.com/dhaupin/packstruct) v1. Its `checks[]` are rules, its `vocabulary` is merged before its rules are judged, and every finding it produces is stamped with the pack that made it. `packs/public/godot-shapes/` is the reference shape and it ships in this package; from a checkout, `node bin/cli.mjs lint <tree> --packs ./packs/public` is the whole install. (Once published, `npx tresridge lint <tree> --packs node_modules/tresridge/packs/public` is the same thing.)
+A **pack** is the durable form: a directory with a `pack.json` and an entry module, per [packstruct](https://github.com/dhaupin/packstruct) v1. Its `checks[]` are rules, its `vocabulary` is merged before its rules are judged, and every finding it produces is stamped with the pack that made it. `packs/public/godot-shapes/` is the reference shape and it ships in this package; from a checkout, `node bin/cli.mjs lint <tree> --packs ./packs/public` is the whole install. (`npx tresridge lint <tree> --packs node_modules/tresridge/packs/public` is the same thing once the package is installed.)
 
 `--packs` is repeatable, and a pack declaring a `requires` token the run root does not provide is skipped **by name**, never silently.
 
@@ -197,13 +197,13 @@ family's sites run - adopted here, not vendored.
 
 **v1.2.0 - the hardening cut (2026-11-29).** The spec, the front door, and the CLI are on npm: `npx tresridge` needs no checkout. This cut closes the silent-pass class it was written to refuse - a `virtual` edge that checked nothing, an unquoted `id` that was never read, and a `graph` that wrote no declaration all used to report success; see the CHANGELOG's migration note for the four consumer-visible changes. The spec, the front door, and the CLI landed together in v0.1 (2026-11-17). The extraction is proven, and the tool now proves itself: the refusal battery observes every verdict from a real lint run and refuses its own run on dishonesty. The numbers this repo publishes are measured from the committed fixture above, never remembered; the reference deployment's own figures are a dated snapshot in [`labs/`](https://github.com/dhaupin/tresridge/tree/main/labs).
 
-**M0** spec text - *done* · **M1** the CLI (`lint` / `graph` / `doctor`) - *done* · **M2** conformance harness + npm publish - *done* (the battery and cases ship, and `tresridge@0.9.0` is on the registry, so `npx tresridge` resolves; the tag-driven OIDC lane with provenance attestation takes over at 1.0.0, since this first cut was a manual publish) · **M3** the reference deployment adopts - *designed* · **M4** the site rig (coreforge landing + docs) - *shipped in this branch*.
+**M0** spec text - *done* · **M1** the CLI (`lint` / `graph` / `doctor`) - *done* · **M2** conformance harness + npm publish - *done* (the battery and cases ship; the first cut was a manual publish at 0.9.0, and the tag-driven OIDC lane with provenance attestation has carried every cut since 1.0.0) · **M3** the reference deployment adopts - *done* (synmergia, whose loader, authoring baseline, and public codex read one declaration) · **M4** the site rig (coreforge landing + docs) - *done*.
 
-## Family model, not family membership
+## The family it belongs to
 
-tresridge keeps the **struct family's model** - this layout (`spec/` + `labs/` + `conformance/` + `AGENTS.md` + `DEPLOY.md`), the refusal battery, the no-fiction generator, the named refusals, the 0/1/2 exit ladder. The conventions are borrowed from [packstruct](https://github.com/dhaupin/packstruct) (the spec arm) and [memstruct](https://github.com/dhaupin/memstruct) (the spec+handler sibling this repo's layout mirrors).
+tresridge is a **member of the struct family**. Its roster entry is `packs/public/family/members/tresridge.json` in [railyard](https://github.com/dhaupin/railyard) - order 25, role `arm`, one `needs` row on [packstruct](https://github.com/dhaupin/packstruct) v1 - and [govstruct](https://github.com/dhaupin/govstruct) owns the grammar that validates and renders the roster. Membership is declared where the roster is read, never restated here.
 
-It is **not a member of the family roster**. tresridge is a **synmergia project**: it is not in [govstruct](https://github.com/dhaupin/govstruct)'s registry, has no `members/tresridge.json`, and serves no family-domain site. It keeps the model without joining the roster.
+The model it keeps is the family's: this layout (`spec/` + `labs/` + `conformance/` + `AGENTS.md` + `DEPLOY.md`), the refusal battery, the no-fiction generator, the named refusals, the 0/1/2 exit ladder. It speaks packstruct v1 as both host and producer, its site is a [coreforge](https://github.com/dhaupin/coreforge) rig, and its reference deployment is [synmergia](https://synmergia.com). Everything the family ships is proven against [Creadev.org](https://creadev.org), the shop and home site.
 
 The interop law the family shares: **no host imports a sibling to check a sibling; it invokes the sibling's public CLI.**
 

@@ -26,6 +26,10 @@
     url: /shell-cli/
   - title: Packs
     url: /packs/
+  - title: Recipes
+    url: /recipes/
+  - title: The family
+    url: /family/
 
 - title: Project
   items:

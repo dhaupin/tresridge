@@ -29,19 +29,15 @@ A single convention resolves most edges with no declaration:
 
 This is inference, not the contract. It seeds a declaration; the declaration is authoritative. Measured on the reference deployment, the rule resolves 57 of the host's 73 declared edge pairs and leaves 16 to declare by hand.
 
-## Highlighting works out of the box
-
-```js
-// the lint holds no refusals of its own - it is a pipeline over the registry
-const row = { code: 'dangling-ref', record: r.file, field: edge.field, target: v }
-if (!resolves(edge.kind, edge.target, v, ctx.tree)) out.push(row)
-```
+## Three commands, in order
 
 ```bash
-# read a tree you never described, then judge it
-npx tresridge graph data/ --out relations.json
-npx tresridge lint data/ --decl relations.json
+npx tresridge graph data/ --out relations.json   # read the tree you already have
+npx tresridge doctor data/                       # what needs a human decision
+npx tresridge lint data/                         # the gate CI calls
 ```
+
+`graph` never overwrites a declaration you have already edited, and it never infers at check time - inference seeds the file, then the file is the truth.
 
 ## Where to go next
 
@@ -51,5 +47,7 @@ npx tresridge lint data/ --decl relations.json
 - [The v1 grammar](/tresridge/spec/): the directory contract, the family and edge tables, the resolution rule.
 - [The refusal vocabulary](/tresridge/refusals/): every code, its severity, and how a baseline excuses one.
 - [Packs and host rules](/tresridge/packs/): extending the lint without forking it.
-- [The CLI](/tresridge/cli/): the verbs, the flags, and the exit codes.
+- [The CLI](/tresridge/cli/): the verbs, the flags, the reader seam, and the exit codes.
+- [Recipes](/tresridge/recipes/): CI wiring, the four refusals you will meet first, and a baseline that expires.
+- [The family it speaks](/tresridge/family/): packstruct packs, the roster entry, and the shell it is stamped from.
 - [Status](/tresridge/status/) and [about](/tresridge/about/): where the project stands, and what it refuses to be.

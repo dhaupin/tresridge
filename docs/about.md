@@ -3,7 +3,7 @@ permalink: about/
 layout: default
 title: About the project
 description: "The law, the independence boundary, how the spec and the package version separately, and how a host joins by declaration rather than by fork."
-nav_order: 9
+nav_order: 12
 ---
 
 # About the project
