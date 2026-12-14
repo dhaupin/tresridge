@@ -46,6 +46,18 @@ does not do - memstruct sets it, and its header shows About too.
 itself "against the ten conformance cases". The tree has 34. Numberless now: the count
 belongs to `conformance/cases/`, not to a landing page.
 
+**Then the live page caught what the local preview could not.** On production every sibling
+row read "not serving the dialect yet (Failed to fetch)" while tresridge's own row worked - and
+the same browser rendered eyestruct's status page with all of its rows filled. The difference
+was not the fetch code, it was the response header this site sends: `connect-src 'self'
+https://cloudflareinsights.com` in `web/public/_headers`. A CSP is enforced by the browser, so
+the island's cross-origin fetches failed closed - correctly, and silently, because the island's
+own fallback is the honest one. eyestruct's header already lists the family origins; tresridge's
+did not. Fixed by extending `connect-src` and, more to the point, by making the two lists one
+fact: the origins live in `web/src/familyStatus.js`, the island imports them, and battery case 7
+refuses a list the CSP does not allow. A local preview over `http://localhost` proves nothing
+about a header - the header only exists where the deploy sets it.
+
 **Verified:** 9/9 routes prerendered, 0 SEO audit warnings, coreforge 27 gates pass (10 tier-3
 skipped), `npm run check` exit 0 over the 8-section battery, `docs/status.md` now names the
 served contract so the docs and the served file agree.
