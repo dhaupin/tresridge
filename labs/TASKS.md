@@ -2,7 +2,55 @@
 
 > Rolling log. Companion to [`labs/prd-tresridge.md`](./prd-tresridge.md) (the product contract). Newest session at top. Struck items are done.
 
-Last updated: 2026-11-03.
+Last updated: 2026-12-05.
+
+## Session 2026-12-05 - the docs content pass (checked against the code, not the prose)
+
+A pass over every page and the landing, with one rule: a claim is verified by running it. Three
+published claims did not survive.
+
+**The reader seam was wrong in two places.** `docs/start.md` and `docs/cli.md` showed
+`walk(root)` returning `[{ family, file, fields }]` and `parse(file)` returning a field map.
+The seam is `walk(root) -> absolute record paths` and `parse(file) -> { id, idDeclared,
+scriptClass, fields, nested }`, with `fields`/`nested` as `Map`s of **raw source text including
+quotes** (`'"zn_a"'`) - that is what the id reader scans for. A reader built from the published
+snippet parses, finds no quoted values, and reports 0 edges with a clean lint: the silent pass
+the project exists to refuse, shipped in its own docs. Both pages now carry the real contract,
+the trap, and the check that catches it (`graph` before trusting `lint`).
+
+**The packs example could never fire.** It tested `r.fields.get('name')` with
+`/^name\s*=\s*""/`, a pattern for a source LINE; the map holds the value, so the rule matched
+nothing. Now `'""'`, with the real `ctx` (`tree`, `decl`, `declFamily`, `vocabulary`,
+`knownFamilies`) and the finding shape documented beside it.
+
+**The CLI page described an older tool.** Four verbs, an unpublished package, no
+`lint-packs`/`--reader`/`--packs`/`--all`, and no `--json`-on-failure. Five verbs, published
+since 1.0.0, all of it now written down.
+
+**Added:** `docs/recipes/` (CI in three shapes, the four refusals a new host meets first, a
+baseline with a clock, the order to adopt a non-`.tres` tree) and `docs/family/` (the railyard
+roster entry, packstruct as host and producer, the coreforge shell, the synmergia reference
+deployment, and what tresridge does not take from the family). `docs/index.md` lost the
+starter's "Highlighting works out of the box" block, which had shipped to a published site.
+
+**Landing:** four sections - refusals with a baseline clock, extend-without-forking,
+conformance in any language, and a docs map. `.card h3 a` colors the doc links in accent;
+contrast still passes at 4.61:1 worst case.
+
+**Root docs:** `README.md` had said tresridge "is **not a member of the family roster**" and
+"has no `members/tresridge.json`". It has been a member since family pack 1.6.0 (railyard,
+order 25, role `arm`). `AGENTS.md` and `DEPLOY.md` moved the roster from govstruct to railyard
+and marked the 0.x manual lane as history; `CONTRIBUTING.md` lost the false "tresridge has no
+pack surface" and gained the staging->main flow and the generated-block rule. The docs-surface
+conventions (nav is the sidebar, two generated tables, a number you cannot re-run lives in
+`labs/` with its date) are now in `AGENTS.md` so the next agent does not rediscover them.
+
+**Receipts:** `npm run check` green (battery 21/21, `coreforge check` 27 gates, FRONTMATTER 19,
+DOCS LINKS 19, DOCS STYLE 19, LANGUAGE 28 files, CONTRAST 4.61:1); `docs:check` fixture 6/13/3/2;
+web build prerender 3/3, prestruct audit 0 failures. PRs #76 (staging) and #77 (main) green on
+tool battery 20/22, site battery, docs build, sync-check, Cloudflare Pages. Live after deploy:
+`/recipes/`, `/family/`, `/cli/`, `/what/`, `/start/` all 200, and the production landing carries
+all nine sections.
 
 ## Session 2026-11-03 - the npm link joins the docs surface (family parity)
 
