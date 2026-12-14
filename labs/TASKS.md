@@ -4,6 +4,52 @@
 
 Last updated: 2026-12-05.
 
+## Session 2026-12-05 (b) - the site catches up with the family, and serves its status
+
+The docs had six pages of substance; the site had four routes, two of them legal. Every
+sibling serves Why / What / Start-or-Adopt / Packs / About / Status, so the parity gap was
+the site, not the prose.
+
+**Six pages, one route table.** `web/src/pages/` gains `Start`, `Why`, `What`, `Packs`,
+`About`, and `Status`; `routes.jsx` and `site.config.js` list them (nine routes, agreed by
+the ROUTE TABLE gate), the nav carries them, and the sitemap grows to nine `<loc>` entries.
+Every claim on them was checked against the tree first: fifteen refusal codes, five edge
+kinds, exit `0`/`1`/`2`, `lint-packs`' two laws, the roster row at order 25 / role `arm`
+(read out of railyard's `packs/public/family/members/tresridge.json`, not remembered).
+
+**The status contract, member side.** `web/scripts/build-status.mjs` emits
+`family-status@1` at the fixed path `/status.json`: three legs, each the verdict of a real
+run over a committed source - the conformance fixture linted by `bin/cli.mjs`, the committed
+refusal matrix, and the vocabulary gate - plus the packs this repo produces, read from
+`packs/public/*/pack.json`. The web build runs it first, so the file is generated, never
+hand-edited, and it is gitignored: a committed copy would drift the moment the fixture or
+the matrix moved, which is the stale-copy class the family kills everywhere else. The
+emitter refuses (never guesses) on an unreadable matrix, an empty pack surface, or a missing
+vocabulary, and `test/status.mjs` proves each refusal over a real temp root, proves the
+fixture leg's number against a second independent read of the CLI, and proves the gitignore
+line and a disagreeing matrix row both bite. Wired as battery section `[8/8]`.
+
+**The island reads the family, live.** `FamilyStatusIsland` fetches each sibling's served
+`/status.json` at load and renders one row per member; a member not serving the dialect gets
+its own "not serving" row, never a default pass. Exercised against the real family from a
+local preview: eight siblings answered with real legs and pack counts, and tresridge's own
+row read 404 - correct until this deploy, and the honest rendering of it.
+
+**Three traps this cost, worth knowing before the next page.** JSX collapses raw newlines in
+`<pre>` children into spaces, so the packs example shipped as one 300-character line until
+every break became an explicit `{'\n'}`; a description over 165 characters is an audit
+warning, not a pass (five trimmed); and coreforge 1.0.0 does not honour `header: false` in
+the nav, so the flag was dropped rather than left in the config claiming something the shell
+does not do - memstruct sets it, and its header shows About too.
+
+**The false claim caught in review.** The About page said a foreign-language host proves
+itself "against the ten conformance cases". The tree has 34. Numberless now: the count
+belongs to `conformance/cases/`, not to a landing page.
+
+**Verified:** 9/9 routes prerendered, 0 SEO audit warnings, coreforge 27 gates pass (10 tier-3
+skipped), `npm run check` exit 0 over the 8-section battery, `docs/status.md` now names the
+served contract so the docs and the served file agree.
+
 ## Session 2026-12-05 - the docs content pass (checked against the code, not the prose)
 
 A pass over every page and the landing, with one rule: a claim is verified by running it. Three
