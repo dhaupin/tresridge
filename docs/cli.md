@@ -201,3 +201,6 @@ clock, or it is not excused.
 tresridge declares edges, not fields; it governs the declaration and the
 refusals, not your loader. It is not a schema system, not a runtime, and not a
 service. Distribution is git plus npm: no account, no signup, no telemetry.
+## The shell's own verbs
+
+tresridge is stamped from coreforge, and the shell's verbs - `create`, `sync`, `build`, `update`, `check`, `doctor` - are documented on [the shell's CLI page](/tresridge/shell-cli/). This page is tresridge's own command surface.

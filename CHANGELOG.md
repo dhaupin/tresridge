@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed: the shell is coreforge 1.7.0, and its CLI reference moved to `shell-cli/`
+
+- `coreforge update` took 1.6.0 -> 1.7.0. The shell's CLI reference no longer claims `cli/` - that path is this tree's own page - so it ships at `docs/shell-cli.md` (`shell-cli/`), and `docs/cli.md` links to it.
+- `docs/theme.md` took the shell's new wording cleanly; this tree had no local edit on it.
+- Receipts: `npm run check` green - battery, docs, `coreforge check` 27 gates, `sync:check`.
+
 ### Changed (2026-12-14)
 
 - **The shell is coreforge 1.5.1 (was 1.1.6).** `coreforge update` took the four minor cuts at once: the docs layout and landing components are the current shell, the theme pack is a resolved pack rather than scheme blocks inline in `styles.css`, `docs/assets/site.css` is the site's own stylesheet seam, and `docs/shell-cli.md` carries the shell's CLI reference while `docs/cli.md` stays tresridge's own. The census went `forked (399 lines)` to `template`, `doctor` is 26 gates with 0 fails, and the build prerenders 3/3 pages.
