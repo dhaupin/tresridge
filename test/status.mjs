@@ -13,6 +13,9 @@
 //   - an empty pack surface refuses (a host with no packs has nothing to serve)
 //   - a missing vocabulary refuses (never a guessed zero)
 //   - the emitted file is gitignored (committing it recreates the drift class)
+//   - every origin the island fetches is allowed by this site's own CSP
+//     (a fetch target the CSP omits fails closed in the browser, as
+//     "Failed to fetch" - the exact bug this case exists to prevent)
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -100,7 +103,20 @@ await refuses('missing vocabulary refuses', { omit: ['spec'] }, /refusals\.json 
   check('status.json is gitignored', ignored, 'web/public/status.json is not ignored - a committed copy recreates the stale-copy drift class');
 }
 
-// 7. The committed fixture's generated file, if present, matches a fresh build.
+// 7. The island's fetch targets and the CSP must agree.
+{
+  const { FAMILY_STATUS_ORIGINS } = await import('../web/src/familyStatus.js');
+  const headers = readFileSync(join(REPO_ROOT, 'web', 'public', '_headers'), 'utf8');
+  const csp = headers.split('\n').find((line) => line.includes('Content-Security-Policy:')) || '';
+  const connect = (csp.match(/connect-src([^;]*)/) || [, ''])[1];
+  check('island has fetch targets', FAMILY_STATUS_ORIGINS.length > 0, 'the island would render an empty table');
+  check('this site is one of them', FAMILY_STATUS_ORIGINS.some((o) => o === 'https://tresridge.creadev.org'), FAMILY_STATUS_ORIGINS.join(','));
+  for (const origin of FAMILY_STATUS_ORIGINS) {
+    check(`CSP allows ${origin}`, connect.includes(origin), `connect-src omits it: ${connect.trim()}`);
+  }
+}
+
+// 8. The committed fixture's generated file, if present, matches a fresh build.
 {
   let onDisk = null;
   try {
