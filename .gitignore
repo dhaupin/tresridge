@@ -19,3 +19,6 @@ docs/.jekyll-metadata
 docs/pagefind/
 docs/pagefind*
 docs/Gemfile.lock
+
+# family status is generated on every web build (web/scripts/build-status.mjs)
+web/public/status.json

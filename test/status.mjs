@@ -1,0 +1,121 @@
+// The family-status battery: prove the emitter reports the tool's own verdicts
+// and refuses to invent one.
+//
+// The contract is family-status@1 (every struct-family member serves
+// /status.json). A status file is only worth what it can refuse, so every case
+// here drives the real emitter over real bytes - the committed fixture, the
+// committed matrix, the shipped pack - and every refusal case builds a real
+// root with one mandated input missing. Nothing is mocked.
+//
+//   - the happy path: three legs, each PASS, each carrying a real count
+//   - the fixture leg's number is the CLI's number, read twice
+//   - an empty matrix refuses (an empty matrix is not a clean matrix)
+//   - an empty pack surface refuses (a host with no packs has nothing to serve)
+//   - a missing vocabulary refuses (never a guessed zero)
+//   - the emitted file is gitignored (committing it recreates the drift class)
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const fails = [];
+const check = (label, cond, detail) => { if (!cond) fails.push(`${label}  <- ${detail}`); };
+
+const { build, REPO_ROOT } = await import('../web/scripts/build-status.mjs');
+
+// 1. The happy path against the real tree.
+const status = await build(REPO_ROOT);
+check('schema', status.schema === 1, `schema=${status.schema}`);
+check('contract', status.contract === 'family-status@1', `contract=${status.contract}`);
+check('repo', status.repo === 'dhaupin/tresridge', `repo=${status.repo}`);
+check('site + docs', /\/status$/.test(status.site) && status.docs.startsWith('https://docs.'), `${status.site} ${status.docs}`);
+check('asOf is a real ref or worktree', status.asOf === 'worktree' || /^[0-9a-f]{7,}$/.test(status.asOf), `asOf=${status.asOf}`);
+check('three legs', status.legs.length === 3, `legs=${status.legs.map((l) => l.leg).join(',')}`);
+for (const leg of status.legs) {
+  check(`${leg.leg}: verdict`, leg.verdict === 'PASS', `verdict=${leg.verdict}`);
+  check(`${leg.leg}: cases > 0`, leg.cases > 0, `cases=${leg.cases}`);
+  check(`${leg.leg}: ledger named`, typeof leg.ledger === 'string' && leg.ledger.length > 0, `ledger=${leg.ledger}`);
+}
+check('one pack shipped', status.packs.length === 1, `packs=${status.packs.length}`);
+check('pack spec is packstruct@1', status.packs[0].spec === 'packstruct@1', `spec=${status.packs[0].spec}`);
+check('pack carries a check count', status.packs[0].cases > 0, `cases=${status.packs[0].cases}`);
+
+// 2. The fixture leg is the CLI's own number: read it a second way.
+{
+  const raw = execFileSync(process.execPath, ['bin/cli.mjs', 'lint', 'conformance/fixture', '--json'], { cwd: REPO_ROOT, encoding: 'utf8' });
+  const report = JSON.parse(raw);
+  const leg = status.legs.find((l) => l.leg === 'fixture');
+  check('fixture cases == CLI records', leg.cases === report.records, `leg=${leg.cases} cli=${report.records}`);
+  check('fixture counts == CLI findings', leg.counts.violations === report.violations.length && leg.counts.warnings === report.warnings.length, `leg=${JSON.stringify(leg.counts)} cli=${report.violations.length}/${report.warnings.length}`);
+}
+
+// A real root with the mandated inputs, one of them overridden.
+function rootWith({ omit = [], labs, emptyPacks = false } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'tresridge-status-'));
+  const entries = ['bin', 'src', 'conformance', 'scripts', 'spec', 'node_modules'];
+  if (!emptyPacks) entries.push('packs');
+  for (const entry of entries) {
+    if (omit.includes(entry)) continue;
+    symlinkSync(join(REPO_ROOT, entry), join(dir, entry));
+  }
+  if (emptyPacks) mkdirSync(join(dir, 'packs', 'public'), { recursive: true });
+  mkdirSync(join(dir, 'labs'), { recursive: true });
+  if (labs !== undefined) {
+    writeFileSync(join(dir, 'labs', 'refusal-matrix.tresridge.json'), JSON.stringify(labs));
+  } else {
+    symlinkSync(join(REPO_ROOT, 'labs', 'refusal-matrix.tresridge.json'), join(dir, 'labs', 'refusal-matrix.tresridge.json'));
+  }
+  return dir;
+}
+
+async function refuses(label, opts, pattern) {
+  try {
+    await build(rootWith(opts));
+    fails.push(`${label}  <- did not throw`);
+  } catch (err) {
+    check(label, pattern.test(String(err.message)), `message=${err.message}`);
+  }
+}
+
+// 3. An empty matrix is not a clean matrix.
+await refuses('empty matrix refuses', { labs: { schema: 1, rows: [] } }, /zero rows/);
+
+// 4. A host that ships no packs has nothing to serve.
+await refuses('empty pack surface refuses', { emptyPacks: true }, /zero packs/);
+
+// 5. A missing vocabulary refuses rather than serving a guessed zero.
+await refuses('missing vocabulary refuses', { omit: ['spec'] }, /refusals\.json unreadable/);
+
+// 6. The generated file must never be committed.
+{
+  let ignored = false;
+  try {
+    execFileSync('git', ['check-ignore', '-q', 'web/public/status.json'], { cwd: ROOT });
+    ignored = true;
+  } catch {
+    ignored = false;
+  }
+  check('status.json is gitignored', ignored, 'web/public/status.json is not ignored - a committed copy recreates the stale-copy drift class');
+}
+
+// 7. The committed fixture's generated file, if present, matches a fresh build.
+{
+  let onDisk = null;
+  try {
+    onDisk = JSON.parse(readFileSync(join(REPO_ROOT, 'web', 'public', 'status.json'), 'utf8'));
+  } catch {
+    onDisk = null;
+  }
+  if (onDisk) {
+    check('generated file matches a fresh build', onDisk.contract === status.contract && onDisk.legs.length === status.legs.length && onDisk.packs.length === status.packs.length, 'web/public/status.json is stale - run `node web/scripts/build-status.mjs`');
+  }
+}
+
+if (fails.length) {
+  console.error(`\nstatus contract: ${fails.length} failure(s)`);
+  for (const f of fails) console.error(`  FAIL ${f}`);
+  process.exit(1);
+}
+console.log(`  status contract: 3 legs PASS, ${status.packs.length} pack, refusals bite`);

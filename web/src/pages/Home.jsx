@@ -8,6 +8,7 @@
  * over the reference consumer tree reports 55 families / 1097 records / 57
  * edges inferred / 16 fields to declare, and `rules --json` reports 15 codes.
  */
+import { Link } from 'react-router-dom'
 import usePageMeta from '../hooks/usePageMeta.js'
 import site, { routeMeta } from '../site.js'
 
@@ -328,6 +329,14 @@ export default function Home() {
             <div className="card">
               <h3><span className="glyph">&#9679;</span><a href={`${site.docs.url}/family/`}>The family</a></h3>
               <p>Packs, the roster entry, and the shell this site is stamped from.</p>
+            </div>
+            <div className="card">
+              <h3><span className="glyph">&#9679;</span><Link to="/why">Why it exists</Link></h3>
+              <p>What a warning nobody reads costs, and why a baseline beats a suppression.</p>
+            </div>
+            <div className="card">
+              <h3><span className="glyph">&#9679;</span><Link to="/status">Family status</Link></h3>
+              <p>The served verdicts of every family member, one dialect, one fixed path.</p>
             </div>
           </div>
         </div>

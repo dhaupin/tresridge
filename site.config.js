@@ -101,6 +101,13 @@ export default {
   // renders the text link).
   nav: [
     { label: 'Home', to: '/', end: true, group: 'site' },
+    { label: 'Start', to: '/start', group: 'site' },
+    { label: 'Why', to: '/why', group: 'site' },
+    { label: 'What', to: '/what', group: 'site' },
+    { label: 'Packs', to: '/packs', group: 'site' },
+    { label: 'About', to: '/about', group: 'site' },
+    { label: 'Status', to: '/status', group: 'site' },
+    { label: 'Docs', href: 'https://docs.creadev.org/tresridge/', group: 'out' },
     { label: 'GitHub', href: 'https://github.com/dhaupin/tresridge', group: 'out' },
     { label: 'npm', href: 'https://www.npmjs.com/package/tresridge', group: 'out' },
   ],
@@ -147,6 +154,66 @@ export default {
         title: 'tresridge - the .tres relation standard',
         description:
           'Point tresridge at the tree you already have: it tells you what you have, what dangles, and what is undeclared, before you write a single declaration.',
+      },
+    },
+    {
+      path: '/start',
+      priority: '0.8',
+      changefreq: 'monthly',
+      meta: {
+        title: 'Start | tresridge',
+        description:
+          'Adopt tresridge in three commands: derive the graph, resolve what needs a human call, then gate on one lint. Plus the exit contract and the reader seam.',
+      },
+    },
+    {
+      path: '/why',
+      priority: '0.7',
+      changefreq: 'monthly',
+      meta: {
+        title: 'Why | tresridge',
+        description:
+          'A dangling reference is not an error in most trees. Why the refusal belongs at author time, why findings must fail, and what a baseline with a clock replaces.',
+      },
+    },
+    {
+      path: '/what',
+      priority: '0.7',
+      changefreq: 'monthly',
+      meta: {
+        title: 'What | tresridge',
+        description:
+          'A family is a directory, an id is a filename stem, an edge is a field: the five edge kinds, the declaration, and the three commands that gate a tree.',
+      },
+    },
+    {
+      path: '/packs',
+      priority: '0.6',
+      changefreq: 'monthly',
+      meta: {
+        title: 'Packs | tresridge',
+        description:
+          'Extend the lint without forking it: host rules through --rules, packs through packstruct v1, and lint-packs to prove a pack cannot invent a code or weaken a refusal.',
+      },
+    },
+    {
+      path: '/about',
+      priority: '0.5',
+      changefreq: 'yearly',
+      meta: {
+        title: 'About | tresridge',
+        description:
+          'A spec and its handler, not a service: the law tresridge holds, how the grammar and the package version independently, and the MIT terms.',
+      },
+    },
+    {
+      path: '/status',
+      priority: '0.6',
+      changefreq: 'weekly',
+      meta: {
+        title: 'Family status | tresridge',
+        description:
+          'The family-status@1 dialect: every struct-family member serves its verdicts at /status.json, generated on every web build, and reads the others with the same schema.',
       },
     },
     {

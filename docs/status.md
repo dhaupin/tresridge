@@ -29,6 +29,14 @@ The **fixture** numbers are measured on every CI run from `conformance/fixture/`
 
 The **reference deployment** numbers are a dated snapshot of a host tree this repo cannot see: 55 families, 1,097 records, 57 inferred edge pairs, 16 fields declared by hand, 607 reference instances resolved with zero violations, measured 2026-11-17. They live in the spec as history, not as a gate, because a number nobody can re-run is how the earlier drift started.
 
+## The served status, and its contract
+
+The site serves `status.json` at the fixed path `/status.json`, generated on every web build by `web/scripts/build-status.mjs`. It carries three legs, each one the verdict of a real run over a committed source: the conformance fixture linted by `bin/cli.mjs`, the committed refusal matrix, and the vocabulary gate. The pack rows are read from `packs/public/*/pack.json`.
+
+The file is generated, never hand-edited, and it is gitignored: a committed copy would drift the moment the fixture or the matrix changed. The emitter refuses rather than guesses - an unreadable matrix, an empty pack surface, or a missing vocabulary fails the build instead of serving a number nobody measured.
+
+That shape is the family's, not this repo's: `family-status@1` is the dialect every struct-family member serves at `/status.json`, so any member can read any other member's file with one schema. The status page on this site reads the family that way, live, and renders a member that is not serving the dialect yet as its own empty row rather than a default pass.
+
 ## Conformance is language-neutral
 
 The unit of exchange is the declaration (`relations.json`) and the verdict (`lint --json`), both plain JSON. A host in another language passes `conformance/cases/` and is conforming; it need not depend on this repo at all. That is what makes the grammar a standard rather than one implementation's behavior.
