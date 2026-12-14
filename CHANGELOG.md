@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added: the docs site is finished
+
+- Eight pages under `docs/`: `what/`, `why/`, `start/`, `spec/`, `refusals/`, `packs/`, `status/`, `about/`. The sidebar groups are Getting Started, Reference, and Project, and `docs/index.md` closes with a page map instead of the starter's "how to edit nav.yml" stub.
+- `docs/refusals.md` publishes the vocabulary as a table generated from `spec/refusals.json` between markers. `scripts/check-docs.mjs` grew a second generated block and refuses drift, so the docs copy cannot go stale the way a hand-kept table would.
+- `docs/assets/site.css` gains the `.crosslinks` footer rule the family's pages use, and the README carries the docs map beside the site links.
+
+### Fixed: the landing lockup rendered at its intrinsic width
+
+- `.hero-lockup` had no CSS rule at all, so the 1540px brand art filled the column and pushed the headline off a phone screen. It is now capped at 26rem with its aspect ratio kept.
+
 ### Changed: the shell is coreforge 1.7.0, and its CLI reference moved to `shell-cli/`
 
 - `coreforge update` took 1.6.0 -> 1.7.0. The shell's CLI reference no longer claims `cli/` - that path is this tree's own page - so it ships at `docs/shell-cli.md` (`shell-cli/`), and `docs/cli.md` links to it.

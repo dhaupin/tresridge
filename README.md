@@ -9,6 +9,8 @@ The `.tres` relation standard. **One edge grammar + one resolution contract, man
 [npm](https://www.npmjs.com/package/tresridge) ·
 [Creadev.org](https://creadev.org)
 
+The docs site is the working summary: [what it is](https://docs.creadev.org/tresridge/what/), [why it exists](https://docs.creadev.org/tresridge/why/), [adopt it](https://docs.creadev.org/tresridge/start/), [the grammar](https://docs.creadev.org/tresridge/spec/), [the refusal vocabulary](https://docs.creadev.org/tresridge/refusals/), [packs](https://docs.creadev.org/tresridge/packs/), [status](https://docs.creadev.org/tresridge/status/).
+
 **Transport, today:** `.tres` is the default, and the reader is a seam. The grammar was always format-independent - a family is a directory, an id is a filename stem, an edge is a field - and `--reader <module>` now replaces the walker and the parser, so a host that keeps its records in JSON lints the real tree instead of a converted copy. Families, ids, edges, and every rule are unchanged, so a dangling reference in a JSON tree is the same refusal. See [linting a tree that is not `.tres`](#linting-a-tree-that-is-not-tres).
 
 **New here?** Start with [`labs/prd-tresridge.md`](https://github.com/dhaupin/tresridge/blob/main/labs/prd-tresridge.md) - the product contract. It carries the frozen v1 grammar (family + edge tables, five edge kinds, the resolution rule), the general/reference split, and the conformance CLI surface.
