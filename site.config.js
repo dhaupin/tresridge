@@ -49,7 +49,7 @@ export default {
 
   // The site's profile and mount point. `static` drops the client bundle and
   // prerenders only; this tree ships the React landing, so it is a full site.
-  profile: 'site',
+  profile: 'landing',
   mount: {
     path: '/',
     mode: 'root',
