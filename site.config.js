@@ -48,8 +48,12 @@ export default {
   org: { name: 'Creadev.org', url: 'https://creadev.org' },
 
   // The site's profile and mount point. `static` drops the client bundle and
-  // prerenders only; this tree ships the React landing, so it is a full site.
-  profile: 'site',
+  // prerenders only; this tree ships the React landing + docs, so it is a
+  // `landing` site (the routes below carry every route the profile requires).
+  // `site` was never a profile - coreforge's registry is landing, content,
+  // docs, static - and 1.9.0 runs profile:check in every battery, so it fails
+  // the first `coreforge check` after the upgrade (tresridge#85).
+  profile: 'landing',
   mount: {
     path: '/',
     mode: 'root',
