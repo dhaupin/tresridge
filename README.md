@@ -126,7 +126,13 @@ A **pack** is the durable form: a directory with a `pack.json` and an entry modu
 
 The grammar is format-independent. Only the walker and the parser were `.tres`, so a host whose records live in another format had to convert its tree first - which means linting a copy that can drift from the real records.
 
-`--reader <module>` supplies the pair instead:
+**JSON ships.** `--reader json` reads a tree of `.json` records with no module of your own: a record is an object, its `id` string (when it has one) is the declared id and faces the same filename law as `.tres`, and every value is handed on as raw source text so the id scanner sees quoted ids. `node_modules` and dot-directories are skipped. The reader is also importable as `tresridge/readers/json` if you would rather pass it in.
+
+```bash
+node bin/cli.mjs lint ./content --reader json
+```
+
+`--reader <module>` supplies the pair for any other format:
 
 ```js
 export const reader = {

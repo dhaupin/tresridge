@@ -22,7 +22,11 @@
       "default": "./src/tres.mjs"
     },
     "./spec/*": "./spec/*",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./readers/json": {
+      "types": "./src/json-reader.d.mts",
+      "default": "./src/json-reader.mjs"
+    }
   },
   "license": "MIT",
   "engines": {
