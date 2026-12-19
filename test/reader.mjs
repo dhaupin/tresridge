@@ -307,6 +307,75 @@ try {
     expectCode('a working declaration exits 0', rc, 0);
   }
 
+  // --- the shipped reader: a JSON tree needs no module of its own -----------
+  //
+  // Every host that used the seam wrote the same module, and the ones that got it
+  // wrong failed silently: bare values instead of raw source text meant no quoted
+  // ids, so a tree with edges reported clean. The reader belongs in the package,
+  // and these cases are the ones the hand-written versions failed.
+  {
+    const d = make({
+      'relations.json': json({
+        schemaVersion: 1,
+        families: [{ key: 'a' }],
+        edges: [{ family: 'a', field: 'related', kind: 'refs', target: ['a'] }],
+      }),
+      'tree/a/one.json': json({ term: 'One', related: ['one'] }),
+      'tree/a/two.json': json({ term: 'Two', related: ['gone'] }),
+    });
+    const r = cli(['lint', `${d}/tree`, '--reader', 'json', '--decl', `${d}/relations.json`, '--json']);
+    const verdict = parseJson(r.out);
+    expectCode('the shipped JSON reader needs no module and finds the dangling ref', r, 1);
+    check('the shipped reader sees the edges (values carry their quotes)',
+      verdict?.records === 2 && verdict?.edges === 2, `${verdict?.records} records, ${verdict?.edges} edges`);
+    check('the dangling ref names the record and the field',
+      verdict?.violations.some((v) => v.code === 'dangling-ref' && v.record === 'a/two.json' && v.field === 'related'),
+      JSON.stringify(verdict?.violations?.[0]));
+
+    // Parity: the same tree through a host-written reader finds the same thing.
+    const hand = cli(['lint', `${d}/tree`, '--reader', `${make({ 'r.mjs': readerSource() })}/r.mjs`, '--decl', `${d}/relations.json`, '--json']);
+    check('the shipped reader and a hand-written one agree',
+      parseJson(hand.out)?.violations.length === verdict?.violations.length,
+      `${parseJson(hand.out)?.violations.length} vs ${verdict?.violations.length}`);
+  }
+
+  // A declared id is a claim, and the claim faces the same law as `.tres`.
+  {
+    const d = make({
+      'relations.json': json({ schemaVersion: 1, families: [{ key: 'a' }], edges: [] }),
+      'tree/a/one.json': json({ id: 'two', term: 'One' }),
+      'tree/a/two.json': json({ id: 'two', term: 'Two' }),
+    });
+    const r = cli(['lint', `${d}/tree`, '--reader', 'json', '--decl', `${d}/relations.json`, '--json']);
+    expectCode('a declared id that disagrees with the stem is refused', r, 1);
+    check('the refusal is filename-id-mismatch', /filename-id-mismatch/.test(r.out + r.err), (r.out + r.err).slice(0, 200));
+  }
+
+  // A file that is not JSON is a record nobody can read, reported against the file.
+  {
+    const d = make({
+      'relations.json': json({ schemaVersion: 1, families: [{ key: 'a' }], edges: [] }),
+      'tree/a/one.json': json({ term: 'One' }),
+      'tree/a/broken.json': '{ "term": "Two", ',
+    });
+    const r = cli(['lint', `${d}/tree`, '--reader', 'json', '--decl', `${d}/relations.json`, '--json']);
+    expectCode('a malformed JSON record is refused, not skipped', r, 1);
+    check('the refusal is unparseable-record against the file', /unparseable-record/.test(r.out + r.err), (r.out + r.err).slice(0, 200));
+  }
+
+  // node_modules is not a record tree, and a reader that walked it would lint a
+  // dependency's fixtures as the host's data.
+  {
+    const d = make({
+      'relations.json': json({ schemaVersion: 1, families: [{ key: 'a' }], edges: [] }),
+      'tree/a/one.json': json({ term: 'One' }),
+      'tree/node_modules/pkg/junk.json': json({ term: 'not a record' }),
+    });
+    const r = cli(['lint', `${d}/tree`, '--reader', 'json', '--decl', `${d}/relations.json`, '--json']);
+    expectCode('the shipped reader skips node_modules', r, 0);
+    check('one record, not two', parseJson(r.out)?.records === 1, `${parseJson(r.out)?.records} records`);
+  }
+
   // --- the root guard reads the reader's EXT, not its label -----------------
   //
   // `reader.name` is a label and may be prose ("json records"). The guard compared

@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { resolve, isAbsolute, join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { readTree, rootProblem, readerProblem } from '../src/tres.mjs';
+import { jsonReader } from '../src/json-reader.mjs';
 import { lint, validateDeclaration, SCHEMA_VERSION } from '../src/lint.mjs';
 import { inferFrom, diffDeclaration } from '../src/graph.mjs';
 import { VOCABULARY } from '../src/vocabulary.mjs';
@@ -33,7 +34,8 @@ const USAGE = `tresridge - the .tres relation standard
   --reader <module> a host reader module exporting { reader: { walk, parse } },
                     for a tree whose records are not .tres. walk(root) returns
                     record paths; parse(file) returns { id, idDeclared, fields,
-                    nested, unparseable }. Default: the built-in .tres reader.
+                    nested, unparseable }. A bare 'json' names the reader this
+                    package ships. Default: the built-in .tres reader.
   --packs <dir>     a packstruct pack dir, or a packs root whose children are
                     packs (SPEC v1). Repeatable. A pack carries its own
                     vocabulary, so its codes are merged before its rules run.
@@ -312,11 +314,20 @@ async function loadHostRules(spec) {
 }
 const hostRules = await loadHostRules(flag('--rules'));
 
+// Readers that ship with the package. `.tres` is the default; `json` is the format
+// most hosts actually keep their records in, and it is a record tree the moment the
+// values carry their quotes (which is what this reader does).
+const BUILTIN_READERS = { json: jsonReader };
+
 // The transport seam: a host module exporting { reader: { walk, parse } }. The `.tres`
 // reader is the built-in default, so this only ever REPLACES the walk/parse pair -
 // families, ids, edges and every rule stay format-independent.
 async function loadReader(spec) {
   if (!spec) return undefined;
+  // A shipped reader is named, not pathed: the seam used to require every host to
+  // write the same module, and the one they wrote drifted from the contract. A bare
+  // name that matches a built-in resolves here; anything else stays a module path.
+  if (BUILTIN_READERS[spec]) return BUILTIN_READERS[spec];
   const p = isAbsolute(spec) ? spec : resolve(process.cwd(), spec);
     if (!existsSync(p)) fail('reader-not-found', `--reader module not found: ${spec}`);
   const mod = await import(pathToFileURL(p).href);

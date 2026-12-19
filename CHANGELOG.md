@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added: the JSON reader ships, so a host stops writing the same module
+
+- `--reader json` lints a tree of `.json` records with no module of the host's own. A record is an object, its `id` string is the declared id and faces the same filename law as `.tres`, and every value is handed on as raw source text, quotes included, so the id scanner sees quoted ids. `node_modules` and dot-directories are skipped. The reader is also importable as `tresridge/readers/json`.
+- `src/json-reader.mjs` (`walkJson`, `parseJson`, `jsonReader`) with declarations beside it, so the types battery covers the new subpath like every other.
+- Seven cases in `test/reader.mjs` run the shipped reader through the real CLI: the dangling ref it must find (and the edge count that proves it is not the silent pass), parity with a hand-written reader over the same tree, a declared id that disagrees with the stem, a malformed record, and a `node_modules` tree that must not be read as records.
+
 ### Added: two pages the docs were missing, and a landing that answers the next question
 
 - `docs/recipes/` - CI in three shapes (GitHub Actions, GitLab, Make), the four refusals a new host meets first and what each one is asking for, a baseline that expires, and the order to adopt a tree that is not `.tres`.
