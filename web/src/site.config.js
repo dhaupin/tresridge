@@ -28,7 +28,7 @@ const site = {
     "name": "Creadev.org",
     "url": "https://creadev.org"
   },
-  "profile": "site",
+  "profile": "landing",
   "mount": {
     "path": "/",
     "mode": "root"
