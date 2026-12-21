@@ -1,6 +1,7 @@
 {
-  "violations": [
+  "violations": [],
+  "warnings": [],
+  "declaration": [
     "duplicate-edge"
-  ],
-  "warnings": []
+  ]
 }

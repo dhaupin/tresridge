@@ -67,6 +67,26 @@ is the tree's own artifact, so `tresridge doctor data/` finds `data/relations.js
 from any working directory, and a stale `./relations.json` cannot silently judge a
 different tree.
 
+## Flags are checked, not tolerated
+
+A flag the verb does not read is a usage error, not a no-op:
+
+```bash
+npx tresridge lint data/ --decll relations.json
+# tresridge: usage: unknown flag --decll for lint
+#   try: lint takes: --decl --rules --reader --packs --json --all --help -h
+```
+
+Both halves of that matter. An ignored flag meant `--decll` ran clean against the
+**default** declaration - a verdict over a different file than the one asked for -
+and a flag given with no value (`--decl` at the end of the line) fell back to the
+default the same way. Both exit `2` now, and the exit `2` is the point: no verdict
+about the tree is printed at all, so a gate cannot read a clean run out of a
+mistyped command.
+
+A `--rules` or `--reader` module that throws while loading is refused the same way
+(`rules-invalid`, `reader-invalid`) rather than escaping as a Node stack trace.
+
 ## The adoption on-ramp: `graph`
 
 The adoption problem for any standard is describe everything first. `graph`
@@ -188,7 +208,21 @@ The seam refuses by name rather than throwing an internal: a module without `wal
 
 ## Packs: `--packs` and `lint-packs`
 
-`--packs <dir>` takes a packstruct pack, or a packs root whose children are packs, and is repeatable. A pack carries its own vocabulary, merged before its rules run, and a pack declaring a `requires` token the run root does not provide is skipped by name. `lint-packs` judges the pack itself rather than the tree, so a pack that names a code it does not declare fails here instead of in a consumer's CI.
+`--packs <dir>` takes a packstruct pack, or a packs root whose children are packs, and is repeatable. A pack carries its own vocabulary, merged before its rules run, and a pack declaring a `requires` token the run root does not provide is skipped by name.
+
+The report names what it armed, because a run that armed no rule must not read like a
+run that armed three:
+
+```bash
+npx tresridge lint data/ --packs packs/public
+# tresridge lint: 6 families, 13 records, 3 edges
+#   packs: godot-shapes@1.0.0 (1 check)
+#   0 violation(s), 0 warning(s)
+```
+
+`--json` carries the same facts under `packs: { loaded, skipped }`, and only when
+`--packs` was given: a verdict from a run without packs keeps the shape every
+consumer already parses. `lint-packs` judges the pack itself rather than the tree, so a pack that names a code it does not declare fails here instead of in a consumer's CI.
 
 ## The vocabulary: `rules`
 

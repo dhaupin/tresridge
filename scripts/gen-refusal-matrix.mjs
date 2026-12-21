@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readTree } from '../src/tres.mjs';
-import { lint } from '../src/lint.mjs';
+import { lint, validateDeclaration } from '../src/lint.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK = process.argv.includes('--check');
@@ -365,6 +365,26 @@ function materialize(c) {
   return { dir, declPath, decl };
 }
 
+// A conformance case records the verdict a HOST must reproduce, and the CLI is
+// the reference host: a declaration that does not validate is exit 1 with its
+// codes under `declarationErrors` (never a `violations[]` row, which carries a
+// record), and a root refusal is exit 2 with its code on `error`. Emitting the
+// library's raw verdict instead is how six cases came to describe a shape the
+// binary never prints.
+const ROOT_REFUSALS = new Set(['empty-tree', 'not-a-tree-root']);
+const codeOf = (line) => {
+  const m = /^([a-z][a-z0-9-]*): /.exec(line);
+  return m ? m[1] : null;
+};
+const caseVerdict = (result, declErrors) => {
+  const declared = [...new Set(declErrors.map(codeOf).filter(Boolean))].sort();
+  if (declared.length) return { violations: [], warnings: [], declaration: declared };
+  const violations = [...new Set(result.violations.map((v) => v.code))].sort();
+  const warnings = [...new Set(result.warnings.map((w) => w.code))].sort();
+  if (violations.some((code) => ROOT_REFUSALS.has(code))) return { violations, warnings, exit: 2 };
+  return { violations, warnings };
+};
+
 const rows = [];
 let dishonest = 0;
 
@@ -376,7 +396,6 @@ for (const c of cases) {
     const result = lint(tree, decl);
     // declaration-level errors are surfaced by the CLI; the battery observes
     // them through the same validator the CLI uses.
-    const { validateDeclaration } = await import('../src/lint.mjs');
     const declErrors = validateDeclaration(decl);
     observed = {
       violations: result.violations.map((v) => v.code).sort(),
@@ -450,13 +469,9 @@ for (const c of cases) {
     for (const [rel, body] of Object.entries(walkFiles(dir))) {
       files[`../conformance/cases/${c.id}/${rel}`] = body;
     }
-    const tree = readTree(dir);
-    const { validateDeclaration } = await import('../src/lint.mjs');
-    const result = lint(tree, JSON.parse(readFileSync(join(dir, 'relations.json'), 'utf8')));
-    files[`../conformance/cases/${c.id}/expected.json`] = serialize({
-      violations: result.violations.map((v) => v.code).sort(),
-      warnings: result.warnings.map((w) => w.code).sort(),
-    });
+    const decl = JSON.parse(readFileSync(join(dir, 'relations.json'), 'utf8'));
+    const result = lint(readTree(dir), decl);
+    files[`../conformance/cases/${c.id}/expected.json`] = serialize(caseVerdict(result, validateDeclaration(decl)));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

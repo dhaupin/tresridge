@@ -2,5 +2,6 @@
   "violations": [
     "empty-tree"
   ],
-  "warnings": []
+  "warnings": [],
+  "exit": 2
 }

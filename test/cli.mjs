@@ -273,6 +273,39 @@ try {
   expectCode('unknown verb is a usage error', cli(['bogus', '/tmp']), 2);
   expectCode('missing tree is a usage error', cli(['lint', '/nope/not/here']), 2);
 
+  // An unknown flag was ignored: the run completed clean against the default
+  // declaration, which is the one verdict a gate must never invent. A flag with
+  // no value fell back to the default the same way.
+  {
+    const d = make(CLEAN);
+    const typo = cli(['lint', d, '--decll', 'x']);
+    expectCode('an unknown flag is a usage error', typo, 2);
+    check('the unknown flag is named', /unknown flag --decll/.test(typo.err), typo.err.trim());
+    check('the unknown flag yields no verdict about the corpus', !/violation\(s\)/.test(typo.out), typo.out.trim());
+    const valueless = cli(['lint', d, '--decl']);
+    expectCode('a flag with no value is a usage error', valueless, 2);
+    check('the valueless flag is named', /flag-value-missing: --decl needs a value/.test(valueless.err), valueless.err.trim());
+    // `lint --help` used to take the flag as the tree and answer tree-not-found.
+    const help = cli(['lint', '--help']);
+    expectCode('--help after a verb exits 0', help, 0);
+    check('--help after a verb prints the usage', /tresridge - the .tres relation standard/.test(help.out), help.out.trim().slice(0, 80));
+  }
+
+  // A module that throws on import escaped as a Node stack trace under exit 1 -
+  // neither the refusal code nor the exit the contract names (SPEC section 8).
+  {
+    const d = make(CLEAN);
+    const throws = join(d, 'throws.mjs');
+    writeFileSync(throws, 'throw new Error("boom")\n');
+    const r = cli(['lint', d, '--rules', throws]);
+    expectCode('a rules module that throws is a usage error', r, 2);
+    check('the throwing rules module is refused by code', /rules-invalid: --rules module failed to load: boom/.test(r.err), r.err.trim());
+    check('the throwing rules module prints no stack frame', !/at ModuleJob|at file:/.test(r.err), r.err.trim().slice(0, 200));
+    const rr = cli(['lint', d, '--reader', throws]);
+    expectCode('a reader module that throws is a usage error', rr, 2);
+    check('the throwing reader module is refused by code', /reader-invalid: --reader module failed to load: boom/.test(rr.err), rr.err.trim());
+  }
+
   // --version is a promise the release ladder depends on ---------------------
   // verify-release installs the published tarball and asserts
   // `tresridge --version` answers the packaged version. With no handler the CLI
@@ -1154,6 +1187,15 @@ export const reader = {
     expectCode('a warning-only pack exits 0', r, 0);
     check('a tree-scope warning prints its detail', /WARN\s+test\/warn-only\s+\S+\s+reported at tree scope/.test(r.out), r.out.trim());
     check('a tree-scope warning prints no "undefined"', !/undefined/.test(r.out), r.out.trim());
+    // The loader returns the packs it armed and the packs it skipped; nothing
+    // printed either, so `--packs` was a silent green over an empty rule set.
+    check('an armed pack is named in the report', /packs: warn-only@1\.0\.0 \(1 check\)/.test(r.out), r.out.trim());
+    const j = cli(['lint', d, '--packs', join(packs, 'public', 'warn-only'), '--json']);
+    const payload = JSON.parse(j.out);
+    check('--json names the armed pack', payload.packs?.loaded?.[0]?.name === 'warn-only', JSON.stringify(payload.packs));
+    check('--json names no skip when nothing skipped', Array.isArray(payload.packs?.skipped) && payload.packs.skipped.length === 0, JSON.stringify(payload.packs));
+    const noPacks = JSON.parse(cli(['lint', d, '--json']).out);
+    check('the no-packs verdict keeps its shape', !('packs' in noPacks), Object.keys(noPacks).join(','));
   }
 
   // --- the declaration is not a record ---------------------------------------

@@ -15,7 +15,7 @@ import { collectPacks, checksOf, vocabularyOf, discoverPackDirs, loadPackDir, ce
 const USAGE = `tresridge - the .tres relation standard
 
   tresridge lint <tree> [--decl <file>] [--rules <module>] [--reader <module>] [--packs <dir>]... [--json] [--all]
-  tresridge graph <tree> [--out <file>] [--against <file>] [--reader <module>] [--json]
+  tresridge graph <tree> [--decl <file>] [--out <file>] [--against <file>] [--reader <module>] [--json]
   tresridge doctor <tree> [--decl <file>] [--rules <module>] [--reader <module>] [--packs <dir>]... [--json]
   tresridge rules [--json]                # the refusal vocabulary this lint carries
   tresridge lint-packs [<packs-dir>] [--deep] [--json]   # check packs against the spec
@@ -78,6 +78,35 @@ const treeArg = argv[1];
 const flag = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
 const has = (name) => argv.includes(name);
 
+// The flags each command reads. An unknown flag used to be ignored outright:
+// `lint tree --decll x` ran clean against the default declaration, which is the
+// one failure a gate must never have, and `--decl` with no value fell back to the
+// default the same way. Both are usage errors (SPEC section 8), refused by name.
+const COMMAND_FLAGS = {
+  lint: ['--decl', '--rules', '--reader', '--packs', '--json', '--all', '--help', '-h'],
+  graph: ['--decl', '--out', '--against', '--reader', '--json', '--help', '-h'],
+  doctor: ['--decl', '--rules', '--reader', '--packs', '--json', '--all', '--help', '-h'],
+  rules: ['--json', '--help', '-h'],
+  'lint-packs': ['--deep', '--json', '--help', '-h'],
+};
+const VALUE_FLAGS = new Set(['--decl', '--rules', '--reader', '--packs', '--out', '--against']);
+function checkFlags(command) {
+  const allowed = COMMAND_FLAGS[command];
+  if (!allowed) return;
+  for (let i = 2; i < argv.length; i += 1) {
+    const token = argv[i];
+    if (!token.startsWith('-')) continue;
+    if (!allowed.includes(token)) {
+      fail('usage', `unknown flag ${token} for ${command}`, { hints: [`${command} takes: ${allowed.join(' ')}`] });
+    }
+    if (VALUE_FLAGS.has(token)) {
+      const next = argv[i + 1];
+      if (next === undefined || next.startsWith('--')) fail('flag-value-missing', `${token} needs a value`);
+      i += 1;
+    }
+  }
+}
+
 /**
  * Fail, in whichever channel the caller asked for.
  *
@@ -123,6 +152,9 @@ function failDeclaration(errors) {
 }
 
 if (!cmd || cmd === '--help' || cmd === '-h') { console.log(USAGE); exit(cmd ? 0 : 2); }
+// `lint --help` used to treat the flag as the tree and answer `tree-not-found`.
+if (has('--help') || has('-h')) { console.log(USAGE); exit(0); }
+checkFlags(cmd);
 
 /**
  * Print findings, capped per code unless `--all`.
@@ -307,7 +339,14 @@ async function loadHostRules(spec) {
   if (!spec) return [];
   const p = isAbsolute(spec) ? spec : resolve(process.cwd(), spec);
   if (!existsSync(p)) fail('rules-not-found', `--rules module not found: ${spec}`);
-  const mod = await import(pathToFileURL(p).href);
+  let mod;
+  try {
+    mod = await import(pathToFileURL(p).href);
+  } catch (err) {
+    // This load is outside the run's try/catch, so a throw escaped as a Node stack
+    // trace under exit 1 - neither the refusal code nor the exit the contract names.
+    fail('rules-invalid', `--rules module failed to load: ${err.message}`, { hints: ['a module that throws on import adds no rule'] });
+  }
   const rules = mod.rules || mod.default?.rules || [];
   if (!Array.isArray(rules)) fail('rules-invalid', '--rules module must export { rules: [...] }');
   return rules;
@@ -330,7 +369,12 @@ async function loadReader(spec) {
   if (BUILTIN_READERS[spec]) return BUILTIN_READERS[spec];
   const p = isAbsolute(spec) ? spec : resolve(process.cwd(), spec);
     if (!existsSync(p)) fail('reader-not-found', `--reader module not found: ${spec}`);
-  const mod = await import(pathToFileURL(p).href);
+  let mod;
+  try {
+    mod = await import(pathToFileURL(p).href);
+  } catch (err) {
+    fail('reader-invalid', `--reader module failed to load: ${err.message}`, { hints: ['a reader that throws on import cannot walk or parse anything'] });
+  }
   const bad = readerProblem(mod);
     if (bad) fail('reader-invalid', `--reader module ${bad}`);
   return mod.reader || mod.default;
@@ -383,6 +427,23 @@ async function loadPacks() {
 }
 
 const packLoad = await loadPacks();
+
+// The usage text promises a pack is "skipped by name, never silently", and the
+// loader returns the skips - but nothing printed them, so `--packs` over a dir
+// whose packs were all irrelevant was a silent green. Loaded packs are named too:
+// a run that armed no rule must be distinguishable from one that armed three.
+const packReport = () => ({
+  loaded: packLoad.packs.map((p) => ({ name: p.name, version: p.version, checks: p.checks })),
+  skipped: packLoad.skipped.map((s) => ({ name: s.name, reason: s.reason, detail: s.detail })),
+});
+const printPackReport = () => {
+  const { loaded, skipped } = packReport();
+  if (!loaded.length && !skipped.length) return;
+  if (loaded.length) {
+    console.log(`  packs: ${loaded.map((p) => `${p.name}@${p.version} (${p.checks} check${p.checks === 1 ? '' : 's'})`).join(', ')}`);
+  }
+  for (const s of skipped) console.log(`  pack skipped: ${s.name} (${s.reason}) - ${s.detail}`);
+};
 const packVocab = packLoad.vocabulary;
 const mergedVocabulary = packVocab.length ? [...VOCABULARY, ...packVocab.filter((c) => !VOCABULARY.includes(c))] : VOCABULARY;
 const lintOpts = { vocabulary: mergedVocabulary, extraRules: [...hostRules, ...packLoad.rules] };
@@ -414,9 +475,16 @@ try {
       failDeclaration(declErrors);
     }
     const result = lint(tree, decl, lintOpts);
-    if (has('--json')) { console.log(JSON.stringify(result, null, 2)); }
+    const packs = packReport();
+    if (has('--json')) {
+      // Only when --packs was given: the no-packs verdict keeps the shape every
+      // consumer already parses.
+      if (packs.loaded.length || packs.skipped.length) result.packs = packs;
+      console.log(JSON.stringify(result, null, 2));
+    }
     else {
       console.log(`tresridge lint: ${result.families} families, ${result.records} records, ${result.edges} edges`);
+      printPackReport();
         printFindings(result.warnings, 'WARN', (w) => (w.field
           ? `  WARN  ${w.code}  ${w.record} .${w.field} -> "${w.target || ''}"`
           : `  WARN  ${w.code}  ${w.record}  ${w.detail}`));
@@ -551,6 +619,7 @@ try {
       }, null, 2));
     } else {
       console.log(`tresridge doctor: ${tree.families.length} families, ${tree.records.length} records`);
+      printPackReport();
       console.log(`  edges inferred:  ${declaration.edges.length}`);
       console.log(`  needs declaring: ${residue.undeclared.length} field(s)`);
             const probN = (residue.probable || []).length;

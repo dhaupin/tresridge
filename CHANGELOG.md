@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+The wall walk: every CLI surface exercised as a program, and the four places where a run could come back clean without having judged what it was asked to judge.
+
+### Fixed: six conformance cases described a verdict the binary never prints
+
+- `conformance/cases/*/expected.json` is generated from the same definitions as the flat battery, and the generator recorded the **library's** verdict. The library returns a declaration defect as a `violations[]` row and a root refusal as a finding; the CLI - which is the reference host the cases exist for - reports a declaration defect as exit 1 with `declarationErrors`, and a root refusal as exit 2 with the code on `error`. Six of thirty-four cases therefore described a shape no host could reproduce: `duplicate-edge`, `unknown-rule` (three cases), `empty-tree`, and `not-a-tree-root`.
+- `expected.json` gains two optional keys: `declaration` (the codes a defect in `relations.json` carries) and `exit` (when the run refuses to lint at all). A case that omits them asserts they are empty, so drift in either direction fails. The generator emits the CLI's presentation, and `conformance/README.md` documents the format.
+
+### Added: the conformance cases run as a gate
+
+- `npm run test:conformance` runs all thirty-four cases the way a host would - the real binary, `--json`, the exit code - and fails on any disagreement. It is step 9 of `npm test`. Until now the README claimed the reference implementation ran them and nothing did, which is how six cases drifted unnoticed.
+
+### Fixed: an unknown flag was ignored
+
+- `lint tree --decll x` ran clean against the **default** declaration: a verdict over a file nobody asked about, from a command with a typo in it. A flag with no value fell back to the default the same way. Both are usage errors now (`usage`, `flag-value-missing`, exit 2), no verdict about the tree is printed, and the hint lists the flags the verb takes. `lint --help` answered `tree-not-found` because the flag was read as the tree; it prints the usage and exits 0.
+
+### Fixed: a module that throws on import escaped as a stack trace
+
+- A `--rules` or `--reader` module that throws while loading is outside the run's `try`, so the error surfaced as a Node stack trace under exit 1 - neither the refusal code nor the exit SPEC section 8 names. Both are `rules-invalid` / `reader-invalid` at exit 2 now, with the module's own message.
+
+### Fixed: `--packs` armed and skipped packs were never named
+
+- The loader returns what it loaded and what it skipped; nothing printed either, so `--packs` over a packs root was a silent green even when it armed no rule. The report names them (`packs: godot-shapes@1.0.0 (1 check)`), and `--json` carries `packs: { loaded, skipped }` when `--packs` was given, leaving the no-packs verdict shape untouched.
+
 ## [1.3.0] - 2026-12-21
 
 The reader cut, plus the shell that ships it. No grammar moved and no `schemaVersion` bump: a declaration written against SPEC v1 is read here without a change, and the refusal codes keep their meaning. What is new is the seam a host stops writing by hand, and the shell the docs and the lane are rendered from.
