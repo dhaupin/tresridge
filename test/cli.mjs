@@ -322,6 +322,21 @@ try {
     const valueless = cli(['lint', d, '--decl']);
     expectCode('a flag with no value is a usage error', valueless, 2);
     check('the valueless flag is named', /flag-value-missing: --decl needs a value/.test(valueless.err), valueless.err.trim());
+    // An empty value is an unset variable in the caller's shell: `--decl ""`
+    // ran against the default declaration, a verdict over a file nobody named.
+    for (const flag of ['--decl', '--rules', '--reader']) {
+      const empty = cli(['lint', d, flag, '']);
+      expectCode(`an empty ${flag} value is a usage error`, empty, 2);
+      check(`the empty ${flag} value is named`, new RegExp(`flag-value-missing: ${flag} needs a value, and "" is not one`).test(empty.err), empty.err.trim());
+      check(`the empty ${flag} value yields no verdict`, !/violation\(s\)/.test(empty.out), empty.out.trim());
+    }
+    const eqOut = cli(['graph', d, '--out', '']);
+    expectCode('an empty --out value is a usage error', eqOut, 2);
+    // The `=` spelling a sibling tool accepts is not this one: say so, instead
+    // of "unknown flag --decl=x" beside a list that contains --decl.
+    const eq = cli(['lint', d, '--decl=relations.json']);
+    expectCode('the = spelling is a usage error', eq, 2);
+    check('the = spelling is explained', /--decl takes its value as `--decl <value>`, not `--decl=<value>`/.test(eq.err), eq.err.trim());
     // `lint --help` used to take the flag as the tree and answer tree-not-found.
     const help = cli(['lint', '--help']);
     expectCode('--help after a verb exits 0', help, 0);

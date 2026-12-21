@@ -84,6 +84,14 @@ default the same way. Both exit `2` now, and the exit `2` is the point: no verdi
 about the tree is printed at all, so a gate cannot read a clean run out of a
 mistyped command.
 
+A value flag given an empty value is refused too. `--decl ""` is a shell variable
+that was never set, not a request for the default, and it used to run the lint
+against the default declaration - a verdict over a file nobody named. Both
+spellings of the mistake are covered, because this tool takes one spelling of a
+value: `--decl ""` is refused, and `--decl=relations.json` is answered with
+``--decl takes its value as `--decl <value>`, not `--decl=<value>` `` rather than
+"unknown flag" beside a list that contains `--decl`.
+
 A `--rules` or `--reader` module that throws while loading is refused the same way
 (`rules-invalid`, `reader-invalid`) rather than escaping as a Node stack trace. A
 reader that throws while it *walks* or *parses* is refused as `reader-invalid`
