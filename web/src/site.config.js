@@ -164,7 +164,7 @@ const site = {
       "id": "poststruct",
       "name": "Poststruct",
       "url": "https://poststruct.creadev.org",
-      "blurb": "Audit over what actually shipped: baked HTML, links, i18n, and feeds, plus the family voice module."
+      "blurb": "Audit of what shipped: baked HTML, links, i18n, feeds, and the family voice module."
     },
     {
       "id": "govstruct",
@@ -188,7 +188,7 @@ const site = {
       "id": "prestruct",
       "name": "Prestruct",
       "url": "https://prestruct.creadev.org",
-      "blurb": "Build-time prerendering and structured-data injection: one index.html per route, one sitemap."
+      "blurb": "Build-time prerendering and structured-data injection: one HTML page per route, one sitemap."
     },
     {
       "id": "freestruct",
@@ -212,7 +212,7 @@ const site = {
       "id": "audithole",
       "name": "Audithole",
       "url": "https://audithole.creadev.org",
-      "blurb": "A hole to drop an audit through: inspect what a build actually shipped."
+      "blurb": "A hole to drop an audit through: inspect what a build shipped."
     },
     {
       "id": "migrare",
