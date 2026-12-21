@@ -97,11 +97,22 @@ function checkFlags(command) {
     const token = argv[i];
     if (!token.startsWith('-')) continue;
     if (!allowed.includes(token)) {
+      // `--decl=x` is the spelling every sibling tool accepts, so "unknown flag
+      // --decl=relations.json" reads as if `--decl` were not a flag at all.
+      const eq = token.indexOf('=');
+      const name = eq > 0 ? token.slice(0, eq) : token;
+      if (eq > 0 && allowed.includes(name)) {
+        fail('usage', `${name} takes its value as \`${name} <value>\`, not \`${name}=<value>\``, { hints: [`${command} takes: ${allowed.join(' ')}`] });
+      }
       fail('usage', `unknown flag ${token} for ${command}`, { hints: [`${command} takes: ${allowed.join(' ')}`] });
     }
     if (VALUE_FLAGS.has(token)) {
       const next = argv[i + 1];
       if (next === undefined || next.startsWith('--')) fail('flag-value-missing', `${token} needs a value`);
+      // An empty value is an unset variable in the caller's shell, and every
+      // reader of these flags treats "" as "not given": `--decl ""` ran against
+      // the default declaration, which is a verdict over a file nobody named.
+      if (next === '') fail('flag-value-missing', `${token} needs a value, and "" is not one - an empty value is an unset variable, not a request`);
       i += 1;
     }
   }

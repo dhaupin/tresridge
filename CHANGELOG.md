@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format is based on
 
 The wall walk: every CLI surface exercised as a program, and the four places where a run could come back clean without having judged what it was asked to judge.
 
+### Fixed: an empty flag value is an unset variable, not a request
+
+- `--decl ""`, `--rules ""` and `--reader ""` were read as "not given", so the run continued against the default declaration and printed a verdict over a file nobody named. `--packs ""` already refused; the rest do now, with the reason spelled out: `--decl needs a value, and "" is not one - an empty value is an unset variable, not a request`.
+- `--decl=relations.json` is the spelling every sibling tool takes, so it was answered `unknown flag --decl=relations.json` beside a list that contains `--decl`. It now says ``--decl takes its value as `--decl <value>`, not `--decl=<value>` ``.
+
 ### Fixed: an extension module that arms nothing no longer reads as a green run
 
 - `--rules <module>` with a misspelled export (`export const rule = []`, a default-only shape) armed zero rules and the run continued at exit `0` with a normal verdict. The host read that verdict as "my rules ran". The contract is one export, so a module without it is now `rules-invalid` and the refusal says what the module does export.
