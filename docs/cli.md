@@ -208,7 +208,7 @@ The seam refuses by name rather than throwing an internal: a module without `wal
 
 ## Packs: `--packs` and `lint-packs`
 
-`--packs <dir>` takes a packstruct pack, or a packs root whose children are packs, and is repeatable. A pack carries its own vocabulary, merged before its rules run, and a pack declaring a `requires` token the run root does not provide is skipped by name.
+`--packs <dir>` takes a packstruct pack, or a packs root whose children are packs (a child without `pack.json` is a grouping directory and is named, not failed on), and is repeatable. A pack carries its own vocabulary, merged before its rules run, and a pack declaring a `requires` token the run root does not provide is skipped by name.
 
 The report names what it armed, because a run that armed no rule must not read like a
 run that armed three:

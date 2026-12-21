@@ -215,6 +215,7 @@ export async function collectPacks({ root, specs = [], cwd = process.cwd(), runR
   for (const spec of specs) dirs.push(resolvePackSpec(spec, cwd));
   const loaded = [];
   const skipped = [];
+  const notPacks = [];
   const seen = new Map();
   for (const { dir, source } of dirs) {
     const dirName = dir.split('/').pop();
@@ -223,7 +224,12 @@ export async function collectPacks({ root, specs = [], cwd = process.cwd(), runR
     try {
       spec = JSON.parse(readFileSync(manifestPath, 'utf8'));
     } catch (err) {
-      throw new Error(`pack ${source || dirName}: no parseable pack.json (${err.message})`);
+      // A scanned root may hold a grouping directory (`packs/public/<pack>` is the
+      // layout both hosts use), so a child without a manifest is not a pack and is
+      // not an error. A directory the host NAMED has to be a pack: a typo must not
+      // read as "no packs, nothing to do".
+      if (!source) { notPacks.push({ dir, name: dirName, reason: err.message }); continue; }
+      throw new Error(`pack ${source}: no parseable pack.json (${err.message})`);
     }
     validateManifest(spec, dirName, source);
     const relevance = isRelevant(spec, runRoot);
@@ -238,7 +244,7 @@ export async function collectPacks({ root, specs = [], cwd = process.cwd(), runR
     seen.set(pack.name, pack.source);
     loaded.push(pack);
   }
-  return { packs: loaded, skipped };
+  return { packs: loaded, skipped, notPacks };
 }
 
 // Census the ids a loaded pack declares. Ids are namespaced by the pack slug at

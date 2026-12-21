@@ -10,7 +10,7 @@
 // the real CLI over them.
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1196,6 +1196,59 @@ export const reader = {
     check('--json names no skip when nothing skipped', Array.isArray(payload.packs?.skipped) && payload.packs.skipped.length === 0, JSON.stringify(payload.packs));
     const noPacks = JSON.parse(cli(['lint', d, '--json']).out);
     check('the no-packs verdict keeps its shape', !('packs' in noPacks), Object.keys(noPacks).join(','));
+  }
+
+  // --- a packs root with a grouping directory --------------------------------
+  // Both hosts keep `packs/<group>/<pack>/pack.json`, and the loader read every
+  // child of the root as a pack, so `--packs packs` threw "no parseable
+  // pack.json" from a top-level await: a Node stack trace and exit 1, which is
+  // the code for "violations found". A grouping dir is not a pack, and a
+  // `--packs` that arms nothing has to say so.
+  {
+    const d = make({ ...CLEAN });
+    const packs = make({
+      'public/warn-only/pack.json': JSON.stringify({
+        schemaVersion: 1, name: 'warn-only', description: 'a test pack', version: '1.0.0',
+        entry: 'index.mjs', vocabulary: 'refusals.json',
+      }, null, 2) + '\n',
+      'public/warn-only/refusals.json': JSON.stringify({
+        schemaVersion: 1, codes: [{ code: 'test/warn-only', severity: 'warning', detail: 'a warning with no field' }],
+      }, null, 2) + '\n',
+      'public/warn-only/index.mjs': [
+        'export const checks = [{',
+        "  id: 'test/warn-only', code: 'test/warn-only', severity: 'warning', scope: 'tree',",
+        '  run() { return [] },',
+        '}]',
+        'export const rules = checks',
+        'export default { checks, rules }',
+        '',
+      ].join('\n'),
+    });
+    const grouped = cli(['lint', d, '--packs', packs]);
+    expectCode('a packs root holding a grouping dir exits 0, not 1', grouped, 0);
+    check('a grouping dir is not a stack trace', !/at file:|Node\.js v/.test(grouped.err + grouped.out), (grouped.err + grouped.out).trim().split('\n')[0]);
+    check('a packs root that armed nothing names the grouping dir', /packs: none loaded - no pack\.json in public/.test(grouped.out), grouped.out.trim());
+    const groupedJson = JSON.parse(cli(['lint', d, '--packs', packs, '--json']).out);
+    check('--json names the dir it could not read as a pack', groupedJson.packs?.notPacks?.[0]?.name === 'public', JSON.stringify(groupedJson.packs));
+
+    const empty = make({});
+    const nothing = cli(['lint', d, '--packs', empty]);
+    expectCode('an empty --packs dir exits 0', nothing, 0);
+    check('an empty --packs dir says it loaded none', /packs: none loaded - no pack\.json found/.test(nothing.out), nothing.out.trim());
+  }
+
+  // --- a dangling symlink is a record the tree names ------------------------
+  // The walk hands over every non-directory wearing the suffix, and the source-size
+  // preflight stat'd each one: a link whose target is gone threw "reader.walk()
+  // named X, which does not exist", so the run refused with `internal-error` -
+  // telling the host to file a bug about a broken link in its own data tree.
+  {
+    const d = make({ ...CLEAN });
+    symlinkSync(join(d, 'npcs', 'npc_gone.tres'), join(d, 'npcs', 'npc_dangling.tres'));
+    const r = cli(['lint', d]);
+    expectCode('a dangling symlink record is a violation, not an internal error', r, 1);
+    check('the dangling link is judged unparseable', /unparseable-record\s+npcs\/npc_dangling\.tres/.test(r.out), r.out.trim());
+    check('a dangling link never reads as internal-error', !/internal-error/.test(r.err + r.out), (r.err + r.out).trim().split('\n')[0]);
   }
 
   // --- the declaration is not a record ---------------------------------------
