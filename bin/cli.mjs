@@ -15,7 +15,7 @@ import { collectPacks, checksOf, vocabularyOf, discoverPackDirs, loadPackDir, ce
 const USAGE = `tresridge - the .tres relation standard
 
   tresridge lint <tree> [--decl <file>] [--rules <module>] [--reader <module>] [--packs <dir>]... [--json] [--all]
-  tresridge graph <tree> [--decl <file>] [--out <file>] [--against <file>] [--reader <module>] [--json]
+  tresridge graph <tree> [--decl <file>] [--out <file>] [--against <file>] [--reader <module>] [--json] [--force]
   tresridge doctor <tree> [--decl <file>] [--rules <module>] [--reader <module>] [--packs <dir>]... [--json]
   tresridge rules [--json]                # the refusal vocabulary this lint carries
   tresridge lint-packs [<packs-dir>] [--deep] [--json]   # check packs against the spec
@@ -84,7 +84,7 @@ const has = (name) => argv.includes(name);
 // default the same way. Both are usage errors (SPEC section 8), refused by name.
 const COMMAND_FLAGS = {
   lint: ['--decl', '--rules', '--reader', '--packs', '--json', '--all', '--help', '-h'],
-  graph: ['--decl', '--out', '--against', '--reader', '--json', '--help', '-h'],
+  graph: ['--decl', '--out', '--against', '--reader', '--json', '--force', '--help', '-h'],
   doctor: ['--decl', '--rules', '--reader', '--packs', '--json', '--all', '--help', '-h'],
   rules: ['--json', '--help', '-h'],
   'lint-packs': ['--deep', '--json', '--help', '-h'],
@@ -574,14 +574,24 @@ try {
     const outPath = out
       ? (isAbsolute(out) ? out : resolve(process.cwd(), out))
       : join(root, 'relations.json');
-    // An explicit `--out` always writes. The DEFAULT never overwrites an existing
-    // declaration: that file may be hand-edited, and the whole point of `--against` is
-    // that a human decided it, so clobbering it would destroy the work this tool exists
-    // to protect. The run still succeeds - inference did happen - and says plainly that
+    // The DEFAULT never overwrites an existing declaration: that file may be
+    // hand-edited, and the whole point of `--against` is that a human decided it.
+    // An explicit `--out` used to always write, so `graph data --out
+    // data/relations.json` replaced the law with a draft - and a draft carries no
+    // kind, no `required`, no decision inference cannot make. Writing the same
+    // draft twice is still a no-op write (idempotent), and `--force` is the way to
+    // mean it. The run still succeeds - inference did happen - and says plainly that
     // nothing was written, because a silent no-op is the defect being fixed here.
-    const exists = !out && existsSync(outPath);
+    const draft = JSON.stringify(declaration, null, 2) + '\n';
+    const existing = existsSync(outPath) ? readFileSync(outPath, 'utf8') : null;
+    if (out && existing !== null && existing !== draft && !has('--force')) {
+      fail('graph-out-overwrites',
+        `${outPath} already exists and the draft would replace it - a draft is a proposal, not the law: it carries no kind, no required, and no decision a human made`,
+        { hints: [`write it elsewhere: --out <file>`, `diff the tree against it: --against ${outPath}`, `replace it deliberately: --force`] });
+    }
+    const exists = !out && existing !== null;
     const writes = !!out || (!has('--json') && !exists);
-    if (writes) writeFileSync(outPath, JSON.stringify(declaration, null, 2) + '\n');
+    if (writes) writeFileSync(outPath, draft);
     if (exists && !has('--json')) {
       console.error(`tresridge: ${outPath} already exists - the draft was NOT written`);
       console.error(`  try: --out <file> to write it elsewhere, or --against ${outPath} to diff the tree against it`);

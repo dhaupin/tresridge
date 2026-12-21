@@ -18,7 +18,7 @@ Read the tree you already have. Families, records, and every edge the naming con
 npx tresridge graph data/ --out relations.json
 ```
 
-`graph` never overwrites an existing declaration. If `relations.json` is there it reports the path and asks for `--out` elsewhere, or for `--against` to diff instead.
+`graph` never overwrites an existing declaration, with or without `--out`. If the file is there it refuses (`graph-out-overwrites`, exit 2) and asks for `--out` elsewhere, or for `--against` to diff instead. Writing the same draft twice is a no-op write; `--force` is how you say you mean to replace a file, and you should read it first - a draft carries no `kind`, no `required`, and no decision a human made.
 
 ## 2. Declare
 
