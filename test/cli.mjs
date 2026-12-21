@@ -343,6 +343,44 @@ try {
     check('the throwing reader module is refused by code', /reader-invalid: --reader module failed to load: boom/.test(rr.err), rr.err.trim());
   }
 
+  // A rules module whose export is misspelled armed NOTHING and the run
+  // continued at exit 0 - a green verdict the host read as "my rules ran".
+  {
+    const d = make(CLEAN);
+    const typo = join(d, 'typo.mjs');
+    writeFileSync(typo, 'export const rule = [];\n');
+    const r = cli(['lint', d, '--rules', typo]);
+    expectCode('a rules module with no rules export is a usage error', r, 2);
+    check('the misspelled export is refused and named', /rules-invalid: --rules module exports no rules array \(it exports: rule\)/.test(r.err), r.err.trim());
+    const empty = join(d, 'empty.mjs');
+    writeFileSync(empty, 'export const rules = [];\n');
+    const e = cli(['lint', d, '--rules', empty]);
+    expectCode('a rules module with an empty list still runs', e, 0);
+    check('an empty rules module says it armed nothing', /rules: none from .*empty\.mjs \(the module exports an empty list\)/.test(e.out), e.out.trim().slice(0, 200));
+    const one = join(d, 'one.mjs');
+    writeFileSync(one, `export const rules = [{ code: 'dangling-ref', run: () => [] }];\n`);
+    const o = cli(['lint', d, '--rules', one, '--json']);
+    expectCode('a rules module that arms one rule runs', o, 0);
+    check('the JSON names the module and the count', /"rules": \{\s*"module": ".*one\.mjs",\s*"count": 1/.test(o.out), o.out.trim().slice(-200));
+  }
+
+  // A HOST reader that throws is the host's bug: `internal-error` told a reader
+  // to file one against this tool. The refusal now carries the reader's code.
+  {
+    const d = make(CLEAN);
+    const walkThrows = join(d, 'walk-throws.mjs');
+    writeFileSync(walkThrows, 'export const reader = { walk: () => { throw new Error("walk boom") }, parse: () => ({}) };\n');
+    const w = cli(['lint', d, '--reader', walkThrows]);
+    expectCode('a reader whose walk throws is a usage error', w, 2);
+    check('the throwing walk is refused as reader-invalid', /^tresridge: reader-invalid: reader\.walk\(/.test(w.err.trim()), w.err.trim());
+    check('the throwing walk is not an internal-error', !/internal-error/.test(w.err), w.err.trim());
+    const parseThrows = join(d, 'parse-throws.mjs');
+    writeFileSync(parseThrows, 'export const reader = { name: "boom", walk: (root) => [root + "/zones/zn_haven.tres"], parse: () => { throw new Error("parse boom") } };\n');
+    const q = cli(['lint', d, '--reader', parseThrows]);
+    expectCode('a reader whose parse throws is a usage error', q, 2);
+    check('the throwing parse is refused as reader-invalid', /reader-invalid: reader\.parse\(\) failed/.test(q.err), q.err.trim());
+  }
+
   // --version is a promise the release ladder depends on ---------------------
   // verify-release installs the published tarball and asserts
   // `tresridge --version` answers the packaged version. With no handler the CLI

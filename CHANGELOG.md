@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format is based on
 
 The wall walk: every CLI surface exercised as a program, and the four places where a run could come back clean without having judged what it was asked to judge.
 
+### Fixed: an extension module that arms nothing no longer reads as a green run
+
+- `--rules <module>` with a misspelled export (`export const rule = []`, a default-only shape) armed zero rules and the run continued at exit `0` with a normal verdict. The host read that verdict as "my rules ran". The contract is one export, so a module without it is now `rules-invalid` and the refusal says what the module does export.
+- A module that exports an empty list is a different answer: the run happens, and the header prints `rules: none from <module> (the module exports an empty list)`. `--json` carries `rules: { module, count }`. Same law as `packs: none loaded` - a run that armed nothing of yours says so.
+- A host reader that throws inside `walk()` or `parse()` was reported as `internal-error`, which tells a reader to file a bug against this tool. It is now `reader-invalid`, with the phase and the path in the detail. The built-in reader keeps `internal-error`, because there the tool really is the suspect.
+- `docs/packs.md` said a host rule inventing a code is refused as `unknown-rule`. The CLI refuses the module as `rules-invalid`, before any verdict; `unknown-rule` is the finding a *baseline* earns when it names a code the vocabulary does not carry.
+
 ### Fixed: the site battery never ran the shipped audit
 
 - The battery's web leg was `npm run site:build` (`npm run build --prefix web`), the prerender alone. The verb that also audits the baked tree - `coreforge build`, whose SHIPPED leg runs poststruct over `web/dist` with the voice pack armed and `--max-warnings 0` - was never run in CI. It refused this tree: 19 warnings, two app blurbs and one line of home-page copy. A green battery over a tree the shipped audit refuses is the same silent pass this release is about.

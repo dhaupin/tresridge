@@ -43,7 +43,7 @@ npx tresridge lint data/ --rules ./my-rules.mjs
 
 Two laws bind a host rule:
 
-1. **It may not invent a code.** The code must be in the vocabulary the host handed the lint, or the run refuses it as `unknown-rule`. Adding a code is a data edit to the host's own `refusals.json`, not a fork.
+1. **It may not invent a code.** The code must be in the vocabulary the host handed the lint, or the run refuses the module as `rules-invalid` (exit 2, before any verdict: the host's contract is what is wrong, not the corpus). A *baseline* naming a code the vocabulary does not carry is the finding `unknown-rule`, which is a different question. Adding a code is a data edit to the host's own `refusals.json`, not a fork.
 2. **It may not weaken a standing refusal.** Host rules add findings. No hook removes one; a refusal is excused only by a baseline, on the record, with a reason and a clock.
 
 ## Packs
