@@ -50,7 +50,7 @@
     "test:drift": "node test/drift.mjs",
     "test:types": "node test/types.mjs",
     "test:ship": "node --test test/ship-from-download.test.cjs",
-  "test:conformance": "node test/conformance.mjs",
+    "test:conformance": "node test/conformance.mjs",
     "test:packs": "node test/packs.mjs",
     "matrix:gen": "node scripts/gen-refusal-matrix.mjs",
     "matrix:check": "node scripts/gen-refusal-matrix.mjs --check",
@@ -99,7 +99,7 @@
     "url": "git+https://github.com/dhaupin/tresridge.git"
   },
   "devDependencies": {
-    "coreforge": "1.10.2",
+    "coreforge": "1.10.3",
     "packstruct": "1.1.5",
     "poststruct": "1.6.1"
   },
