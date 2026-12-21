@@ -287,7 +287,7 @@ A **pack** is the durable form of that bundle: a directory carrying a `pack.json
 
 `packs/public/` holds the reference shape, and it ships in the npm package. A pack is how a family (a Godot project, a docs tree, a service config set) layers its own laws on the shared grammar without touching the grammar - and it is the same artifact the wider struct family ecosystem reads, so one pack serves tresridge and its neighbours.
 
-A host arms a pack with `--packs <dir>` (repeatable), or `opts.packs` in the library. A directory carrying `pack.json` is one pack; any other directory is a packs root whose children are packs. A pack declaring a `requires` token the run root does not provide is **skipped by name**, never silently dropped - and `ignore` wins over relevance.
+A host arms a pack with `--packs <dir>` (repeatable), or `opts.packs` in the library. A directory carrying `pack.json` is one pack; any other directory is a packs root whose children are packs. A child of a packs root that carries no `pack.json` is not a pack - a grouping directory (`packs/<group>/<pack>/`) is the layout both hosts use - so it is named in the run report rather than read as a broken pack, and a `--packs` that arms nothing says so. A pack declaring a `requires` token the run root does not provide is **skipped by name**, never silently dropped - and `ignore` wins over relevance.
 
 ## 13. Transport and the independence boundary
 
