@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-21
+
+The reader cut, plus the shell that ships it. No grammar moved and no `schemaVersion` bump: a declaration written against SPEC v1 is read here without a change, and the refusal codes keep their meaning. What is new is the seam a host stops writing by hand, and the shell the docs and the lane are rendered from.
+
+### Fixed: a warning with no field printed `.undefined -> ""`
+
+- The `WARN` row rendered `${record} .${field} -> "${target}"` unconditionally. A finding reported at tree scope - every pack rule, and the `required: false` downgrade - carries no field and no target, so it printed `.undefined -> ""` and dropped the one thing it had: its `detail`. The row falls back to the detail now, the shape the `FAIL` row already used. Two CLI cases arm it: a tree-scope warning prints its detail, and the output carries no `undefined`.
+
+### Changed: the shell is coreforge 1.10.2 (was 1.7.0), and the publish lane is declared
+
+- `coreforge update` took 1.7.0 -> 1.10.2 in one cut. The docs layout, the landing components, the theme boot, and the apps menu are the current shell; `docs/connectors.md`, `docs/packages.md`, and `docs/release-lanes.md` arrive with it and are listed in the nav rather than left orphaned (the docs-links gate refuses an unlisted page).
+- `site.config.js` declares `release: { publishers: ['npm'], refuseZero: false }` and `docs.enabled: true`. The publish lane had been rendered before the key existed, so the update removed it as undeclared; `coreforge publish declare` re-rendered it from the config, and `RELEASE LANE: PASS` now reads the declaration rather than assuming it.
+- Two files the update reports as conflicts are merged by hand, and both keep a site edit: `web/src/styles.css` keeps the `.hero-lockup` cap and the `.card h3 a` rules this site added, and `site.config.js` keeps this tree's identity (nav, apps, docs block) while taking the shell's new keys.
+
 ### Added: the JSON reader ships, so a host stops writing the same module
 
 - `--reader json` lints a tree of `.json` records with no module of the host's own. A record is an object, its `id` string is the declared id and faces the same filename law as `.tres`, and every value is handed on as raw source text, quotes included, so the id scanner sees quoted ids. `node_modules` and dot-directories are skipped. The reader is also importable as `tresridge/readers/json`.

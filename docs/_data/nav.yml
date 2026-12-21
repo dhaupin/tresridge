@@ -26,6 +26,10 @@
     url: /shell-cli/
   - title: Packs
     url: /packs/
+  - title: Connectors
+    url: /connectors/
+  - title: A monorepo's docs
+    url: /packages/
   - title: Recipes
     url: /recipes/
   - title: The family
@@ -37,6 +41,8 @@
     url: /about/
   - title: Status
     url: /status/
+  - title: Publish lanes
+    url: /release-lanes/
   - title: Theme
     url: /theme/
   - title: Release Posts

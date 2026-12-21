@@ -1122,6 +1122,59 @@ export const reader = {
     check('a deep src/ import is refused by the exports map', !deep.ok, 'src/ is still reachable');
   }
 
+  // --- a warning with only a detail still prints as a line -------------------
+  // The WARN row rendered `record .field -> "target"` unconditionally, so a finding
+  // reported at tree scope - every pack rule, and the `required: false` downgrade -
+  // printed `.undefined -> ""` and dropped the one thing it carried. The row falls
+  // back to the detail now, the shape the FAIL row already used.
+  {
+    const d = make({ ...CLEAN });
+    const packs = make({
+      'public/warn-only/pack.json': JSON.stringify({
+        schemaVersion: 1, name: 'warn-only', description: 'a test pack', version: '1.0.0',
+        entry: 'index.mjs', vocabulary: 'refusals.json',
+      }, null, 2) + '\n',
+      'public/warn-only/refusals.json': JSON.stringify({
+        schemaVersion: 1,
+        codes: [{ code: 'test/warn-only', severity: 'warning', detail: 'a warning with no field' }],
+      }, null, 2) + '\n',
+      'public/warn-only/index.mjs': [
+        'export const checks = [{',
+        "  id: 'test/warn-only', code: 'test/warn-only', severity: 'warning', scope: 'tree',",
+        '  run(ctx) {',
+        "    return [{ code: 'test/warn-only', severity: 'warning', record: ctx.tree.records[0].file, detail: 'reported at tree scope, so there is no field to print' }]",
+        '  },',
+        '}]',
+        'export const rules = checks',
+        'export default { checks, rules }',
+        '',
+      ].join('\n'),
+    });
+    const r = cli(['lint', d, '--packs', join(packs, 'public', 'warn-only')]);
+    expectCode('a warning-only pack exits 0', r, 0);
+    check('a tree-scope warning prints its detail', /WARN\s+test\/warn-only\s+\S+\s+reported at tree scope/.test(r.out), r.out.trim());
+    check('a tree-scope warning prints no "undefined"', !/undefined/.test(r.out), r.out.trim());
+  }
+
+  // --- the declaration is not a record ---------------------------------------
+  // `--reader json` walks every .json file, so a tree that keeps its own
+  // relations.json at the root handed the walker a record and the root read as a
+  // family whose children are records: `not-a-tree-root`, naming the wrong problem.
+  {
+    const d = make({
+      'relations.json': JSON.stringify({
+        schemaVersion: 1,
+        families: [{ key: 'npcs', schema: 'NpcData', idPrefix: '' }],
+        edges: [],
+      }, null, 2) + '\n',
+      'npcs/npc_smith.json': '{ "id": "npc_smith" }\n',
+    });
+    const r = cli(['lint', d, '--reader', 'json']);
+    expectCode('a JSON tree reads with its declaration inside it', r, 0);
+    check('the declaration is not counted as a record', /1 records/.test(r.out), r.out.trim());
+    check('the declaration is not refused as a family', !/not-a-tree-root/.test(r.err + r.out), (r.err || r.out).trim());
+  }
+
 } finally {
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
 }

@@ -43,7 +43,7 @@ export declare function parseProblem(result: unknown, file?: string): string | n
 export declare function walkProblem(files: unknown, root: string): string | null;
 
 /** Read a record tree. `opts.reader` replaces the built-in `.tres` walk/parse pair. */
-export declare function readTree(root: string, opts?: { reader?: Reader }): Tree;
+export declare function readTree(root: string, opts?: { reader?: Reader; exclude?: string[] }): Tree;
 
 /** Why a root is probably not the contract root (SPEC section 1), or null. */
 export declare function rootProblem(
