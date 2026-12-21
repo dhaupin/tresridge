@@ -10,7 +10,7 @@
 // the real CLI over them.
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1235,6 +1235,20 @@ export const reader = {
     const nothing = cli(['lint', d, '--packs', empty]);
     expectCode('an empty --packs dir exits 0', nothing, 0);
     check('an empty --packs dir says it loaded none', /packs: none loaded - no pack\.json found/.test(nothing.out), nothing.out.trim());
+  }
+
+  // --- a dangling symlink is a record the tree names ------------------------
+  // The walk hands over every non-directory wearing the suffix, and the source-size
+  // preflight stat'd each one: a link whose target is gone threw "reader.walk()
+  // named X, which does not exist", so the run refused with `internal-error` -
+  // telling the host to file a bug about a broken link in its own data tree.
+  {
+    const d = make({ ...CLEAN });
+    symlinkSync(join(d, 'npcs', 'npc_gone.tres'), join(d, 'npcs', 'npc_dangling.tres'));
+    const r = cli(['lint', d]);
+    expectCode('a dangling symlink record is a violation, not an internal error', r, 1);
+    check('the dangling link is judged unparseable', /unparseable-record\s+npcs\/npc_dangling\.tres/.test(r.out), r.out.trim());
+    check('a dangling link never reads as internal-error', !/internal-error/.test(r.err + r.out), (r.err + r.out).trim().split('\n')[0]);
   }
 
   // --- the declaration is not a record ---------------------------------------

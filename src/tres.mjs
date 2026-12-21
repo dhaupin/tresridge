@@ -1,7 +1,7 @@
 // The .tres tree reader: walk a record tree into families and records.
 // Host-neutral: it knows nothing about any particular game's vocabulary.
 
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, lstatSync } from 'node:fs';
 import { getHeapStatistics } from 'node:v8';
 import { join, basename, relative, dirname, isAbsolute, resolve } from 'node:path';
 
@@ -366,6 +366,12 @@ export function readTree(root, opts = {}) {
   }
   const walkBad = walkProblem(files, root);
   if (walkBad) throw new Error(walkBad);
+  // A path the walk named that `stat` cannot see but `lstat` can is a dangling
+  // symlink: the tree names a record there, so it is judged (unparseable), not
+  // reported as a reader contract miss.
+  const dangling = new Set(files.filter((f) => {
+    try { statSync(f); return false; } catch { try { lstatSync(f); return true; } catch { return false; } }
+  }));
   const suffix = suffixOf(reader);
   // Refuse before reading, not during: a tree that will not fit is cheapest to reject
   // while nothing has been parsed. The estimate needs the source size, so it costs one
@@ -387,7 +393,11 @@ export function readTree(root, opts = {}) {
     } catch {
       // A path that does not stat is a `walk` that named a file it does not have -
       // the contract miss, not a missing record. One stat per file, as before.
-      throw new Error(`reader.walk() named ${file}, which does not exist`);
+      // A DANGLING SYMLINK is the exception: `lstat` still sees it, so the tree
+      // really does name a record here and the reader was right to hand it over.
+      // It reads as unparseable (a finding) rather than an internal error, which
+      // told a host to file a bug about a broken link in its own data tree.
+      if (!dangling.has(file)) throw new Error(`reader.walk() named ${file}, which does not exist`);
     }
   }
   const predicted = estimateHeap(files.length, sourceBytes);

@@ -14,6 +14,11 @@ The wall walk: every CLI surface exercised as a program, and the four places whe
 - A child of a packs root with no `pack.json` is now a grouping directory: it is collected as `notPacks` and named, never read as a broken pack. A directory the host named explicitly still has to be a pack. Any error out of the pack loader is a `packs-invalid` refusal (exit 2), never a stack trace.
 - A `--packs` that arms nothing is no longer a silent green: the run prints `packs: none loaded - no pack.json in <dir>` (or `no pack.json found`), and `--json` carries `packs.notPacks`. The no-packs verdict keeps its old shape.
 
+### Fixed: a dangling symlink record was an `internal-error`, not a finding
+
+- The walk hands over every non-directory wearing the record suffix, and the source-size preflight `stat`'d each one. A link whose target is gone threw `reader.walk() named X, which does not exist` - the guard meant for a *host reader* that invents paths - so the run refused with `internal-error` (exit 2). A broken link in a data tree is not a tresridge bug, and `internal-error` told the host to file one.
+- `stat`-invisible but `lstat`-visible is now read as what it is: the tree names a record there, so it is judged `unparseable-record` (exit 1) like any other record the reader cannot parse. A path that neither `stat` nor `lstat` sees is still a reader contract miss.
+
 ### Fixed: six conformance cases described a verdict the binary never prints
 
 - `conformance/cases/*/expected.json` is generated from the same definitions as the flat battery, and the generator recorded the **library's** verdict. The library returns a declaration defect as a `violations[]` row and a root refusal as a finding; the CLI - which is the reference host the cases exist for - reports a declaration defect as exit 1 with `declarationErrors`, and a root refusal as exit 2 with the code on `error`. Six of thirty-four cases therefore described a shape no host could reproduce: `duplicate-edge`, `unknown-rule` (three cases), `empty-tree`, and `not-a-tree-root`.
