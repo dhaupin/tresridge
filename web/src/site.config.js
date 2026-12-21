@@ -14,7 +14,8 @@ const site = {
     "publishers": [
       "npm"
     ],
-    "refuseZero": false
+    "refuseZero": false,
+    "tagTrigger": true
   },
   "repo": "https://github.com/dhaupin/tresridge",
   "npm": "https://www.npmjs.com/package/tresridge",
