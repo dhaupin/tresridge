@@ -347,11 +347,22 @@ async function loadHostRules(spec) {
     // trace under exit 1 - neither the refusal code nor the exit the contract names.
     fail('rules-invalid', `--rules module failed to load: ${err.message}`, { hints: ['a module that throws on import adds no rule'] });
   }
-  const rules = mod.rules || mod.default?.rules || [];
+  const rules = mod.rules ?? mod.default?.rules;
+  // A module whose export is misspelled (`rule`, `Rules`, a default-only shape)
+  // used to arm NOTHING and let the run continue at exit 0 - the host read a
+  // green verdict as "my rules ran". The contract is one export, so a module
+  // without it is refused by name.
+  if (rules === undefined) {
+    const named = [...Object.keys(mod).filter((k) => k !== 'default' && k !== 'rules'),
+      ...Object.keys(mod.default || {}).filter((k) => k !== 'rules')];
+    fail('rules-invalid', `--rules module exports no rules array (it exports: ${named.length ? named.join(', ') : 'nothing'})`,
+      { hints: ['the contract is { rules: [...] } - a module with no rules array adds no rule'] });
+  }
   if (!Array.isArray(rules)) fail('rules-invalid', '--rules module must export { rules: [...] }');
   return rules;
 }
 const hostRules = await loadHostRules(flag('--rules'));
+const rulesSpec = flag('--rules');
 
 // Readers that ship with the package. `.tres` is the default; `json` is the format
 // most hosts actually keep their records in, and it is a record tree the moment the
@@ -462,6 +473,14 @@ const printPackReport = () => {
   }
   for (const s of skipped) console.log(`  pack skipped: ${s.name} (${s.reason}) - ${s.detail}`);
 };
+// `--rules` arming zero rules is reported the way `--packs` arming none is:
+// the run still happens (an empty list may be a scaffold), but the host is told
+// that nothing of theirs ran.
+const printRulesReport = () => {
+  if (!rulesSpec) return;
+  const n = hostRules.length;
+  console.log(n ? `  rules: ${n} from ${rulesSpec}` : `  rules: none from ${rulesSpec} (the module exports an empty list)`);
+};
 const packVocab = packLoad.vocabulary;
 const mergedVocabulary = packVocab.length ? [...VOCABULARY, ...packVocab.filter((c) => !VOCABULARY.includes(c))] : VOCABULARY;
 const lintOpts = { vocabulary: mergedVocabulary, extraRules: [...hostRules, ...packLoad.rules] };
@@ -498,10 +517,12 @@ try {
       // Only when --packs was given: the no-packs verdict keeps the shape every
       // consumer already parses.
       if (packs.loaded.length || packs.skipped.length || packs.notPacks.length || packSpecs().length) result.packs = packs;
+      if (rulesSpec) result.rules = { module: rulesSpec, count: hostRules.length };
       console.log(JSON.stringify(result, null, 2));
     }
     else {
       console.log(`tresridge lint: ${result.families} families, ${result.records} records, ${result.edges} edges`);
+      printRulesReport();
       printPackReport();
         printFindings(result.warnings, 'WARN', (w) => (w.field
           ? `  WARN  ${w.code}  ${w.record} .${w.field} -> "${w.target || ''}"`
@@ -689,5 +710,7 @@ try {
   // under exit 2, naming neither the tree nor the field. The cycle walk is iterative now,
   // so this is a guard for whatever comes next: name the phase and keep the code.
   // `HALT` means `exit()` already reported and scheduled the real exit.
-  if (err !== HALT) fail('internal-error', err.message);
+  // A host module that throws is the host's bug, and `internal-error` tells a
+  // reader to file one against this tool. The module names its own code.
+  if (err !== HALT) fail(err && err.code ? err.code : 'internal-error', err.message);
 }

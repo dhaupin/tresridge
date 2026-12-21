@@ -39,6 +39,9 @@ export declare function suffixOf(reader: Reader | undefined): string;
 /** Why a `parse()` result is not a record, or null if it is. */
 export declare function parseProblem(result: unknown, file?: string): string | null;
 
+/** An error a host module caused, carrying the refusal code the CLI reports. */
+export declare function hostRefusal(message: string, code?: string): Error;
+
 /** Why a `walk()` result is not a record list, or null if it is. */
 export declare function walkProblem(files: unknown, root: string): string | null;
 
