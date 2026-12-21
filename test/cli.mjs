@@ -1198,6 +1198,45 @@ export const reader = {
     check('the no-packs verdict keeps its shape', !('packs' in noPacks), Object.keys(noPacks).join(','));
   }
 
+  // --- a packs root with a grouping directory --------------------------------
+  // Both hosts keep `packs/<group>/<pack>/pack.json`, and the loader read every
+  // child of the root as a pack, so `--packs packs` threw "no parseable
+  // pack.json" from a top-level await: a Node stack trace and exit 1, which is
+  // the code for "violations found". A grouping dir is not a pack, and a
+  // `--packs` that arms nothing has to say so.
+  {
+    const d = make({ ...CLEAN });
+    const packs = make({
+      'public/warn-only/pack.json': JSON.stringify({
+        schemaVersion: 1, name: 'warn-only', description: 'a test pack', version: '1.0.0',
+        entry: 'index.mjs', vocabulary: 'refusals.json',
+      }, null, 2) + '\n',
+      'public/warn-only/refusals.json': JSON.stringify({
+        schemaVersion: 1, codes: [{ code: 'test/warn-only', severity: 'warning', detail: 'a warning with no field' }],
+      }, null, 2) + '\n',
+      'public/warn-only/index.mjs': [
+        'export const checks = [{',
+        "  id: 'test/warn-only', code: 'test/warn-only', severity: 'warning', scope: 'tree',",
+        '  run() { return [] },',
+        '}]',
+        'export const rules = checks',
+        'export default { checks, rules }',
+        '',
+      ].join('\n'),
+    });
+    const grouped = cli(['lint', d, '--packs', packs]);
+    expectCode('a packs root holding a grouping dir exits 0, not 1', grouped, 0);
+    check('a grouping dir is not a stack trace', !/at file:|Node\.js v/.test(grouped.err + grouped.out), (grouped.err + grouped.out).trim().split('\n')[0]);
+    check('a packs root that armed nothing names the grouping dir', /packs: none loaded - no pack\.json in public/.test(grouped.out), grouped.out.trim());
+    const groupedJson = JSON.parse(cli(['lint', d, '--packs', packs, '--json']).out);
+    check('--json names the dir it could not read as a pack', groupedJson.packs?.notPacks?.[0]?.name === 'public', JSON.stringify(groupedJson.packs));
+
+    const empty = make({});
+    const nothing = cli(['lint', d, '--packs', empty]);
+    expectCode('an empty --packs dir exits 0', nothing, 0);
+    check('an empty --packs dir says it loaded none', /packs: none loaded - no pack\.json found/.test(nothing.out), nothing.out.trim());
+  }
+
   // --- the declaration is not a record ---------------------------------------
   // `--reader json` walks every .json file, so a tree that keeps its own
   // relations.json at the root handed the walker a record and the root read as a

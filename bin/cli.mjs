@@ -398,11 +398,12 @@ function packSpecs() {
 
 async function loadPacks() {
   const specs = packSpecs();
-  if (!specs.length) return { rules: [], vocabulary: [], packs: [], skipped: [] };
+  if (!specs.length) return { rules: [], vocabulary: [], packs: [], skipped: [], notPacks: [] };
   const rules = [];
   const vocabulary = [];
   const packs = [];
   const skipped = [];
+  const notPacks = [];
   for (const spec of specs) {
     const abs = isAbsolute(spec) ? spec : resolve(process.cwd(), spec);
       if (!existsSync(abs)) fail('packs-not-found', `--packs path not found: ${spec}`);
@@ -422,11 +423,20 @@ async function loadPacks() {
       packs.push({ name: pack.name, version: pack.spec.version, checks: checks.length, source: pack.source });
     }
     skipped.push(...result.skipped);
+    notPacks.push(...(result.notPacks || []));
   }
-  return { rules, vocabulary, packs, skipped };
+  return { rules, vocabulary, packs, skipped, notPacks };
 }
 
-const packLoad = await loadPacks();
+// `loadPacks` reads files the host named, so it throws. Left at top level a throw
+// was an uncaught exception: a stack trace on stderr and exit 1, which is the code
+// for "violations found" - a usage problem reported as a verdict over the tree.
+let packLoad;
+try {
+  packLoad = await loadPacks();
+} catch (err) {
+  fail('packs-invalid', err.message, { hints: ['--packs takes a pack dir (a pack.json inside) or a packs root whose children are packs'] });
+}
 
 // The usage text promises a pack is "skipped by name, never silently", and the
 // loader returns the skips - but nothing printed them, so `--packs` over a dir
@@ -435,10 +445,18 @@ const packLoad = await loadPacks();
 const packReport = () => ({
   loaded: packLoad.packs.map((p) => ({ name: p.name, version: p.version, checks: p.checks })),
   skipped: packLoad.skipped.map((s) => ({ name: s.name, reason: s.reason, detail: s.detail })),
+  notPacks: packLoad.notPacks.map((n) => ({ name: n.name, dir: n.dir })),
 });
 const printPackReport = () => {
-  const { loaded, skipped } = packReport();
-  if (!loaded.length && !skipped.length) return;
+  const { loaded, skipped, notPacks } = packReport();
+  if (!loaded.length && !skipped.length && !notPacks.length && !packSpecs().length) return;
+  if (!loaded.length && !skipped.length) {
+    // `--packs` was given and armed nothing. A grouping directory (`packs/public/`)
+    // or a path one level off used to be a silent green: no pack, no rule, no word.
+    const why = notPacks.length ? `no pack.json in ${notPacks.map((n) => n.name).join(', ')}` : 'no pack.json found';
+    console.log(`  packs: none loaded - ${why}`);
+    return;
+  }
   if (loaded.length) {
     console.log(`  packs: ${loaded.map((p) => `${p.name}@${p.version} (${p.checks} check${p.checks === 1 ? '' : 's'})`).join(', ')}`);
   }
@@ -479,7 +497,7 @@ try {
     if (has('--json')) {
       // Only when --packs was given: the no-packs verdict keeps the shape every
       // consumer already parses.
-      if (packs.loaded.length || packs.skipped.length) result.packs = packs;
+      if (packs.loaded.length || packs.skipped.length || packs.notPacks.length || packSpecs().length) result.packs = packs;
       console.log(JSON.stringify(result, null, 2));
     }
     else {
