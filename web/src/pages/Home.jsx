@@ -227,7 +227,7 @@ export default function Home() {
               <p>
                 The normative grammar and resolution rule live in <code>spec/SPEC.md</code>{' '}
                 in the repo. The CLI implements what the spec says, and the conformance
-                harness holds both.
+                suite holds both.
               </p>
             </div>
           </div>

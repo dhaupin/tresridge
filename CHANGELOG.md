@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format is based on
 
 The wall walk: every CLI surface exercised as a program, and the four places where a run could come back clean without having judged what it was asked to judge.
 
+### Fixed: the site battery never ran the shipped audit
+
+- The battery's web leg was `npm run site:build` (`npm run build --prefix web`), the prerender alone. The verb that also audits the baked tree - `coreforge build`, whose SHIPPED leg runs poststruct over `web/dist` with the voice pack armed and `--max-warnings 0` - was never run in CI. It refused this tree: 19 warnings, two app blurbs and one line of home-page copy. A green battery over a tree the shipped audit refuses is the same silent pass this release is about.
+- The battery now runs `npm run build` (`coreforge build`): the prerender plus the head and shipped audits. The copy is fixed too, so the leg passes: `one index.html per route` is `one HTML page per route`, the poststruct and audithole blurbs drop `actually`, and the home page says `conformance suite`, not `harness`.
+
 ### Fixed: `--packs <root>` threw a stack trace over a grouping directory
 
 - Both hosts keep `packs/<group>/<pack>/pack.json`, and the loader read every child of a packs root as a pack, so `--packs packs` threw `no parseable pack.json` from a top-level `await`: an uncaught Node stack trace on stderr and **exit 1**, which is the code for "violations found". A usage problem was reported as a verdict over the tree, and the documented root layout could not be used at all.

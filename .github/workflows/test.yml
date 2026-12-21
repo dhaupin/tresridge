@@ -57,8 +57,12 @@ jobs:
         run: npm run site:sync:check
       - name: Install web deps
         run: npm install --prefix web --no-audit --no-fund
-      - name: Web build (prestruct prerender)
-        run: npm run site:build
+      # `coreforge build` is the web build plus the head and shipped-tree
+      # audits. `site:build` alone is the prerender, and it stayed green while
+      # the SHIPPED leg (poststruct over the baked HTML, voice pack armed,
+      # max-warnings 0) refused the same tree - so CI runs the superset.
+      - name: Web build, head and shipped audits (coreforge build)
+        run: npm run build
       - name: Setup Ruby
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
