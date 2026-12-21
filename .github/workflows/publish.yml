@@ -8,123 +8,191 @@ name: publish
 #   1. publish  - npm Trusted Publishing (OIDC): NO publish token exists
 #                 anywhere. npm >= 11.5.1 floor installed in-lane. The battery
 #                 rides automatically (npm publish runs prepublishOnly); the
-#                 gate refuses 0.x and, on a tag push, a tag that disagrees
-#                 with the packaged version.
+#                 gate refuses a tag that disagrees with the packaged version,
+#                 and refuses 0.x only when the tree declares release.refuseZero.
 #   2. release  - the GH release object is cut from the tag, its notes
 #                 extracted from the CHANGELOG's own [version] section. The
-#                 EXACT served tarball is attached (polled, since the registry
-#                 read replica lags), so the release asset and the npm artifact
-#                 are the same bytes.
+#                 tarball the publish job packed rides an artifact into this
+#                 job and is attached directly - no registry poll - and the
+#                 verify leg's --asset check proves its sha512 against the
+#                 registry's own integrity metadata, so the asset and the npm
+#                 artifact cannot drift.
 #   3. verify   - the post-publish truth, run from the INSTALLED coreforge
 #                 package (`npx --no-install coreforge verify-release`): the
 #                 registry latest == this version, the served tarball's sha512
 #                 == the registry integrity, provenance present, and the GH
 #                 release targets the tag's commit.
 #
-# This lane is stamped by `coreforge create` and is YOURS to edit. It needs a
-# package.json (the version truth) and a prepublishOnly/`test` script - the
-# stamped package.json ships both, plus `prepublishOnly` (the battery that
-# rides every publish).
+# This lane is stamped by `coreforge create` and is YOURS to edit - until the
+# tree declares its publishers. `coreforge publish declare` then owns this file:
+# it re-renders the jobs from the fragments in lib/publish/lane/jobs, so a hand
+# edit here is lost on the next declare. Change site.config.js's `release` line
+# and re-render. It needs a package.json (the version truth) and a
+# prepublishOnly/`test` script - the stamped package.json ships both, plus
+# `prepublishOnly` (the battery that rides every publish).
 #
-# tresridge IS the library: `files` ships bin/, src/, spec/, packs/. `packs/` IS
-# on the family-default forbidden list (it is a dev tree on most adopters), so
-# every verify invocation passes `--allow packs/` - the pack is the shipped
-# artifact here, not a dev rig. Without it the forbidden scan fails a clean cut.
+# A stamped site is `"private": true` (a website is not an npm library, so the
+# registry cut is OFF until you ask for it). To publish: remove `"private"`,
+# set a scoped/owned `name`, and link the package to this repo under
+# npmjs.com -> package Settings -> Publishing access (the OIDC flow needs that
+# mapping). No secret is ever created.
 #
-# The gate refuses 0.x on purpose: tresridge is on the manual ship lane until
-# 1.0.0 (see DEPLOY.md). Linking the package to this repo under npmjs.com ->
-# package Settings -> Publishing access is the only setup the OIDC flow needs.
-# No secret is ever created.
+# Adapt the verify step's flags to your shape.
 
+# The tag trigger is a declaration: `release.tagTrigger` renders `push: tags`
+# and the concurrency group together, because a re-pushed tag must wait for the
+# run in flight rather than race it. A stamped site has neither until you ask
+# (`coreforge publish declare --tag-trigger`), because a stamped site is private
+# and a private package cannot cut a registry release.
+#
+# One cut lane per tree. If this package needs artifacts the npm ladder cannot
+# verify (pypi, crates, native wheels), that tree owns a lane of the same
+# three-stage shape and DELETES this one - never run both. check-release-lane
+# refuses two workflows armed on a version tag and two lanes publishing to the
+# same registry, which is how mycelium's dormant stamped copy was found sitting
+# beside a hand-written multi-registry lane that also published npm.
+#
+# The jobs are least-privilege - only release may write contents. A job may
+# also declare an `environment:`, where a protection rule (required reviewers, a
+# wait timer) attaches and every cut records a deployment. `release.environments`
+# turns that on; a stamped site has no environment configured, and the default
+# stays light. The name is the registry's own - the value a tree's trusted
+# publisher is registered under, which is why the knob takes a map.
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
     inputs:
       mode:
-        description: 'publish = registry cut | verify-only = re-run the trust ladder against what is already served'
+        description: 'publish = registry cut | dry-run = build and check every declared registry, publish nothing | verify-only = re-run the trust ladder against what is already served'
         required: false
         default: 'publish'
         type: choice
-        options: ['publish', 'verify-only']
+        options: ['publish', 'dry-run', 'verify-only']
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 jobs:
   publish:
+    name: ${{ inputs.mode == 'dry-run' && 'dry-run' || 'npm' }}
     if: github.event_name == 'push' || inputs.mode != 'verify-only'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     outputs:
       version: ${{ steps.gate.outputs.version }}
       tag: ${{ steps.gate.outputs.tag }}
-      manual: ${{ steps.gate.outputs.manual }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { fetch-depth: 0 }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
 
       - name: npm floor for trusted publishing (11.5.1+)
         run: npm install -g npm@^11
-
       - id: gate
-        name: the gate - tag == packaged version (0.x is manual-only)
+        name: the gate - tag == packaged version
         env:
           TAG_REF: ${{ github.ref_name }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -e
           V="$(node -p "require('./package.json').version")"
-          NAME=$(node -p "require('./package.json').name")
+          # 0.x is allowed: release.refuseZero is false (the default).
+          # A stamped site is `private: true` on purpose (a website is not a
+          # library), and npm refuses to publish one - but only after the tag is
+          # already cut, with the other registries waiting behind this job. The
+          # refusal belongs here, named, and it skips a dry run: that mode
+          # publishes nothing and is how a tree checks its shape before asking.
+          if [ "${{ inputs.mode }}" != "dry-run" ] && [ "$(node -p "require('./package.json').private === true")" = "true" ]; then
+            echo 'publish gate: refusing - package.json is "private": true, and npm is declared in every lane (the tag gate lives in this job); a private package cannot cut - remove "private" (DEPLOY.md)'
+            exit 1
+          fi
           REF="$TAG_REF"
           EVENT="$EVENT_NAME"
           if [ "$EVENT" = "push" ] && [ "$REF" != "v$V" ]; then
             echo "publish gate: refusing - tag $REF does not equal the packaged version v$V"; exit 1
           fi
-          MANUAL=false
-          case "$V" in
-            0.*)
-              # 0.x is the manual ship lane: this lane may not BE the first
-              # publisher, but once a human has published it the tag still
-              # earns its release object and its verify ladder.
-              if [ "$(npm view "$NAME@$V" version 2>/dev/null || true)" != "$V" ]; then
-                echo "publish gate: refusing $V - the OIDC lane is not the first publisher of a 0.x. Run 'npm publish' from a clean main, then re-tag v$V."
-                exit 1
-              fi
-              echo "publish gate: $V is already served (manual lane) - this tag cuts the release and verifies it"
-              MANUAL=true
-              ;;
-            *) echo "publish gate: $V is on the OIDC lane (1.0.0+)" ;;
-          esac
           TAG="v$V"
-          echo "publish gate: $TAG passes the tag==version gate"
+          echo "publish gate: $TAG passes the gate"
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "manual=$MANUAL" >> "$GITHUB_OUTPUT"
 
       - name: Install (hermetic when a lockfile ships)
         run: |
           if [ -f package-lock.json ]; then npm ci --no-fund --no-audit
           else npm install --no-fund --no-audit; fi
 
+      - name: what will ship (a files mistake is cheaper to catch here)
+        run: npm pack --dry-run
+
       - name: npm publish (OIDC - no token secret; skip if the registry already has this version)
-        if: steps.gate.outputs.manual != 'true'
+        if: inputs.mode != 'dry-run'
         run: |
           LOCAL=$(node -p "require('./package.json').version")
           NAME=$(node -p "require('./package.json').name")
-          REMOTE=$(npm view "$NAME@$LOCAL" version 2>/dev/null || true)
+          # npm view exits 1 both for "no such version" (a new cut) and for
+          # "the index did not answer" (auth, network, a registry 5xx), so the
+          # reason is read rather than the status: swallowing it published on
+          # top of a version that may already be there, and a registry hiccup
+          # became a red cut with a misleading E403.
+          if OUT=$(npm view "$NAME@$LOCAL" version 2>&1); then
+            REMOTE="$OUT"
+          else
+            case "$OUT" in
+              *E404*) REMOTE='' ;;
+              *) echo "npm: the registry did not answer for $NAME@$LOCAL - refusing rather than publishing blind:"
+                 echo "$OUT" | head -3
+                 exit 1 ;;
+            esac
+          fi
+          # A prerelease (1.2.0-alpha.1) published without --tag lands on
+          # `latest`, so every plain `npm install` would serve an alpha. The
+          # dist-tag is derived from the version, never defaulted silently, and
+          # verify-release reads the same tag back.
+          DIST_TAG=latest
+          case "$LOCAL" in *-*) DIST_TAG=next ;; esac
+          # npm publishes a scoped name (@scope/pkg) RESTRICTED unless it is
+          # told otherwise: it fails outright on a free plan, and on a paid one
+          # it quietly ships a package `npm install @scope/pkg` cannot fetch.
+          # Derived from the name the lane already reads, so no package has to
+          # remember `publishConfig.access`.
+          ACCESS=''
+          case "$NAME" in @*) ACCESS='--access public' ;; esac
           if [ "$REMOTE" = "$LOCAL" ]; then
             echo "$NAME@$LOCAL already on the registry -- skipping publish"
           else
-            npm publish --provenance
+            npm publish --provenance $ACCESS --tag "$DIST_TAG"
           fi
+          echo "npm: $NAME@$LOCAL -> dist-tag $DIST_TAG"
+
+      # The tarball this job minted, captured once so the release job attaches
+      # it with no registry poll (a five-minute poll can still miss a
+      # seven-minute CDN lag). Same job, same npm, same tree as the publish,
+      # so these are the bytes npm received; the verify leg's --asset check
+      # still proves them against the registry's integrity.
+      - name: pack the tarball the registry received
+        run: mkdir -p "$RUNNER_TEMP/ship" && npm pack --pack-destination "$RUNNER_TEMP/ship"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tarball
+          path: ${{ runner.temp }}/ship/*.tgz
+          if-no-files-found: error
+          retention-days: 1
 
   release:
-    needs: publish
+    if: inputs.mode != 'dry-run'
+    # Every publisher, not just npm. A job that publishes is also the job that
+    # uploads the artifact of what it published, and this job attaches whatever
+    # has been uploaded by the time it runs - so `needs: publish` alone cut the
+    # release as soon as npm finished, while the wheels and the crate were still
+    # building, and the release page then hid half of what the cut shipped.
+    needs: [publish]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { fetch-depth: 0 }
@@ -146,27 +214,38 @@ jobs:
         run: |
           TAG="$BLOCK_TAG"
           if gh release view "$TAG" > /dev/null 2>&1; then
-            echo "release $TAG already exists - not re-minting; the verify job judges its truth"
+            # Re-minting is not the point (the assets are attached below), but
+            # the notes are GENERATED from the changelog: `release-notes`
+            # refuses an empty section, not a wrong one, so a re-run after a
+            # changelog fix is the only way to land corrected notes.
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
           else
-            gh release create "$TAG" --title "tresridge $BLOCK_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            # A prerelease is marked as one, or GitHub serves the alpha as the
+            # repository's Latest release. Derived from the version, the same
+            # way the npm dist-tag and the docker `latest` guard are.
+            case "$BLOCK_VERSION" in *-*) PRE=--prerelease ;; *) PRE= ;; esac
+            gh release create "$TAG" --verify-tag --title "${{ github.event.repository.name }} $BLOCK_VERSION" --notes-file "$RUNNER_TEMP/notes.md" ${PRE:+$PRE}
           fi
-      - name: attach the served tarball to the release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/ship
+      - name: attach every published artifact to the release
         env:
           GH_TOKEN: ${{ github.token }}
-          BLOCK_VERSION: ${{ needs.publish.outputs.version }}
           BLOCK_TAG: ${{ needs.publish.outputs.tag }}
         run: |
           set -e
-          NAME=$(node -p "require('./package.json').name")
-          # The EXACT tarball the registry serves - not a re-pack of the
-          # checkout, so the release asset and the npm artifact never drift.
-          # Poll (bounded): the registry read replica lags the publish.
-          for i in $(seq 1 60); do
-            if npm pack "$NAME@$BLOCK_VERSION" --pack-destination "$RUNNER_TEMP" > /dev/null 2>&1; then break; fi
-            if [ "$i" = "60" ]; then echo "the registry never served $NAME@$BLOCK_VERSION (60 attempts)"; exit 1; fi
-            echo "waiting for $NAME@$BLOCK_VERSION on the registry (attempt $i/60)"; sleep 5
-          done
-          gh release upload "$BLOCK_TAG" "$RUNNER_TEMP/$NAME-$BLOCK_VERSION.tgz" --clobber
+          # The bytes the publish job minted from the release commit - no
+          # registry read, no poll. The verify job's --asset leg proves the
+          # npm tarball's sha512 against the registry's own integrity
+          # metadata, so a drifted pack reds instead of shipping.
+          # One subdirectory per artifact name (tarball, dist, crate, the
+          # native wheels), so the glob is what makes this publisher-count
+          # agnostic: a multi-registry tree's release page carries what it
+          # shipped, not only the npm tarball.
+          mapfile -t ASSETS < <(find "$RUNNER_TEMP/ship" -type f)
+          [ "${#ASSETS[@]}" -gt 0 ] || { echo "release: no artifact was published - refusing an empty release"; exit 1; }
+          gh release upload "$BLOCK_TAG" "${ASSETS[@]}" --clobber
 
   # The verify leg judges what the registry and GitHub actually serve, so it
   # must wait for release to cut the object and attach the tarball - a bare
@@ -177,6 +256,7 @@ jobs:
   verify:
     needs: [publish, release]
     if: >-
+      inputs.mode != 'dry-run' &&
       always() &&
       (needs.publish.result == 'success' ||
        (needs.publish.result == 'skipped' && inputs.mode == 'verify-only'))
@@ -186,8 +266,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { fetch-depth: 0 }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: '22' }
+      # The --npm ladder compares the served tarball to a fresh `npm pack` of the
+      # release commit, so both legs must pack with the SAME npm: the pack set is
+      # npm-version sensitive (a nested README that one major includes and the
+      # next omits is enough), and a mismatch reds a cut that landed. Same floor
+      # the publish job installs, same reason.
+      - name: npm floor - the packer the publish job used
+        run: npm install -g npm@^11
       - run: npm install --no-audit --no-fund
       - name: the post-publish trust ladder (npm + GH release)
         env:
@@ -197,24 +284,17 @@ jobs:
           set -e
           V="$(node -p "require('./package.json').version")"
           NAME=$(node -p "require('./package.json').name")
-          # tresridge is the library: the tarball is bin/, src/, spec/, packs/.
-          # `packs/` is on the family-default forbidden list, so it is allowed
-          # explicitly - the reference pack is a shipped artifact here.
-          case "$V" in
-            0.*)
-              # The 0.x manual lane is published by a human, so no OIDC trust chain
-              # stamped it and the version carries no provenance attestation.
-              # Asserting one here would fail every manual cut, and a gate that always
-              # fails teaches people to ignore it. Verify the SERVED tarball instead:
-              # the same contents ladder and integrity, minus the attestation this
-              # lane cannot produce. Named, never a silent skip.
-              echo "verify: $V is a manual-lane cut - no provenance attestation exists by design"
-              TMP=$(mktemp -d)
-              npm pack "$NAME@$V" --pack-destination "$TMP" > /dev/null
-              npx --no-install coreforge verify-release --pack "$TMP/$NAME-$V.tgz" --allow packs/
-              ;;
-            *)
-              npx --no-install coreforge verify-release --npm --version "$V" --allow packs/
-              ;;
-          esac
-          npx --no-install coreforge verify-release --gh --tag "v$V" --asset "$NAME-$V.tgz"
+          # `--allow auto` derives the prefixes from `files`, the field npm
+          # publishes from - the same derivation the shell's own lane uses. A
+          # hand-kept list rots against the tarball: a package-shaped adopter
+          # (`files: ["bin","examples"]`) reds on examples/ AFTER the cut has
+          # landed, and this lane is re-rendered by `publish declare`, so a hand
+          # edit here is lost on the next declare (coreforge#355). A tree with
+          # no `files` list gets a named refusal: declare what ships.
+          npx --no-install coreforge verify-release --npm --version "$V" --allow auto
+          # npm flattens the scope into the filename it packs (@acme/widget ->
+          # acme-widget-1.2.3.tgz), and the release attaches that basename, so
+          # the asset this leg looks for is flattened the same way.
+          ASSET="${NAME#@}"
+          ASSET="${ASSET//\//-}-$V.tgz"
+          npx --no-install coreforge verify-release --gh --tag "v$V" --asset "$ASSET"

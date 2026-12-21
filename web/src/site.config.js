@@ -5,11 +5,17 @@ const site = {
     "accent": "tres",
     "rest": "ridge"
   },
-  "badge": "v1.2.0",
+  "badge": "v1.3.0",
   "tagline": "Declare the edge, resolve or refuse.",
   "description": "The .tres relation standard: point tresridge at the tree you already have, and it tells you what you have, what dangles, and what is undeclared.",
   "url": "https://tresridge.creadev.org",
   "docsOnly": false,
+  "release": {
+    "publishers": [
+      "npm"
+    ],
+    "refuseZero": false
+  },
   "repo": "https://github.com/dhaupin/tresridge",
   "npm": "https://www.npmjs.com/package/tresridge",
   "author": "dhaupin",
@@ -34,6 +40,7 @@ const site = {
     "mode": "root"
   },
   "docs": {
+    "enabled": true,
     "title": "tresridge docs",
     "url": "https://docs.creadev.org/tresridge",
     "host": "https://docs.creadev.org",

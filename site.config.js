@@ -24,12 +24,17 @@ export default {
   // --- identity -----------------------------------------------------------
   name: 'tresridge',
   wordmark: { accent: 'tres', rest: 'ridge' },
-  badge: 'v1.2.0',
+  badge: 'v1.3.0',
   tagline: 'Declare the edge, resolve or refuse.',
   description:
     'The .tres relation standard: point tresridge at the tree you already have, and it tells you what you have, what dangles, and what is undeclared.',
   url: 'https://tresridge.creadev.org',
   docsOnly: false,
+  // Which registries this tree publishes to: npm is the default, and the
+  // publish lane is rendered from the set.
+  // refuseZero: the 0.x publish refusal, opt-in. Off, because most projects
+  // start at 0.x and the refusal was a family policy, not a safety property.
+  release: { publishers: ['npm'], refuseZero: false },
   repo: 'https://github.com/dhaupin/tresridge',
   // The registry page. npm has no generated surface here, but the header nav and
   // the docs both link it, so it lives where identity lives - the brand census
@@ -63,6 +68,7 @@ export default {
   // docsUrl is the full public docs URL; docsHost is the Jekyll `url` (the
   // freestruct layer reads host + path separately).
   docs: {
+    enabled: true,
     title: 'tresridge docs',
     url: 'https://docs.creadev.org/tresridge',
     host: 'https://docs.creadev.org',

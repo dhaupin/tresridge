@@ -3,7 +3,7 @@
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { getHeapStatistics } from 'node:v8';
-import { join, basename, relative, dirname, isAbsolute } from 'node:path';
+import { join, basename, relative, dirname, isAbsolute, resolve } from 'node:path';
 
 /** Walk `root` and return every `.tres` file path, recursively. */
 export function walkTres(root) {
@@ -355,6 +355,14 @@ export function readTree(root, opts = {}) {
     // host's reader does), and its error then reads as a tresridge internal with no
     // way to tell where it came from.
     throw new Error(`reader.walk(${root}) failed: ${err.message}`);
+  }
+  // The declaration is not a record. A reader that walks every file of a suffix
+  // (`--reader json`) would otherwise hand the tree its own relations.json, and the
+  // root then reads as a family whose children are records - a refusal that names
+  // the wrong problem. The caller says which paths are not records.
+  if (opts.exclude?.length) {
+    const skip = new Set(opts.exclude.map((p) => resolve(p)));
+    files = files.filter((f) => !skip.has(resolve(f)));
   }
   const walkBad = walkProblem(files, root);
   if (walkBad) throw new Error(walkBad);

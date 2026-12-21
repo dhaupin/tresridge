@@ -3,8 +3,7 @@ permalink: theme/
 layout: default
 title: The theme and its primitives
 description: The token scales, the primitives that consume them, and the gates that refuse a literal.
-nav_order: 14
-version: 1.2.0
+version: 1.3.0
 ---
 
 # The theme and its primitives
@@ -17,7 +16,7 @@ Every pack declares these, and `check-theme-pack` refuses a layout that reads a 
 
 | scale | examples | what it is for |
 | ----- | -------- | -------------- |
-| color | `--paper`, `--surface`, `--raised`, `--ink`, `--ink-soft`, `--accent`, `--moss`, `--err`, `--line` | nine semantic names, four schemes, two halves. Nothing names a hue. |
+| color | `--paper`, `--surface`, `--raised`, `--ink`, `--ink-soft`, `--accent`, `--moss`, `--err`, `--line` | nine semantic names, five schemes, two halves. Nothing names a hue. |
 | space | `--space-1` … `--space-27` | padding, margin, gap. A layout never writes a pixel. |
 | radius | `--radius-1` … `--radius-8` | corners. |
 | type | `--text-1` … `--text-20` | font sizes, plus `--leading-*` for the rhythm. |
@@ -68,21 +67,21 @@ The map is validated at the authoring point: keys must be CSS custom properties 
 
 ## The docs lane reads this pack
 
-`docs/assets/docs-theme.css` is generated from the pack by `tresridge sync`: every token rule (`:root`, the light half, each paint scheme in both halves) is copied verbatim, and the shell's component rules are dropped. Edit the pack, never the generated file; `sync --check` refuses a hand edit, and the docs layout carries no palette of its own.
+`docs/assets/docs-theme.css` is generated from the pack by `coreforge sync`: every token rule (`:root`, the light half, each paint scheme in both halves) is copied verbatim, and the shell's component rules are dropped. Edit the pack, never the generated file; `sync --check` refuses a hand edit, and the docs layout carries no palette of its own.
 
 ## Where a pack lives
 
-`site.config.theme.pack` is a name, and `check-pack` (first in `theme:check`) refuses one that resolves to nothing. The resolver looks in four places, in order: the site's own `web/src/themes/<name>.css`, then a pack the tree carries (`packs/public/<name>/`, then `packs/public/themes/<name>/`), then an installed `node_modules/<name>/`, then - for `default` only - the shell's own palette in `templates/site/web/src/themes/default.css`. That last stop is what lets a docs-only tree, which has no `web/src` at all, still render the family look instead of unstyled docs. A pack directory may carry a `pack.json` (`schemaVersion`, `name` matching the directory, `version`, `entry`), and a pack without a manifest is read as `theme.css`. `layout.kit` resolves the same way under `packs/public/layouts/`; `default` means the shell's own layout, so it needs no pack.
+`site.config.theme.pack` is a name, and `check-pack` (first in `theme:check`) refuses one that resolves to nothing. The resolver looks in four places, in order: the site's own `web/src/themes/<name>.css`, then a pack the tree carries (`packs/public/<name>/`, then `packs/public/themes/<name>/`), then an installed `node_modules/<name>/`, then - for `default` only - the shell's own palette in `templates/site/web/src/themes/default.css`. That last stop is what lets a docs-only tree, which has no `web/src` at all, still render the family look instead of unstyled docs. A pack directory may carry a `pack.json` (`schemaVersion`, `name` matching the directory, `version`, `entry`), and a pack without a manifest is read as `theme.css`. `layout.kit` is the same idea one axis over: a kit is a pack too, so it resolves at `packs/public/<name>/` and must carry a `layout.jsx`; `default` means the shell's own layout, so it needs no pack. There is no `layouts/` wrapper, deliberately - a nested directory under the pack root is refused by `lint:packs` (`VIOLATION layouts [manifest-missing]`), and a flat namespaced name (`coreforge-layout-<kit>`) is the same rule packs follow for everything else.
 
 ## The packs that ship
 
-Two packs ship today. `default` is the sea-ink theme the family uses, carried as the site's own `web/src/themes/default.css`. `ledger` is a print-derived theme under `packs/public/ledger/`: warm paper and graphite, a rust accent, and a compact rhythm. Pick one with `theme.pack` in `site.config.js`; `check-pack` validates the name, the manifest, and every shipped pack, and `tests/theme-swap.test.cjs` proves a swap changes rhythm as well as color.
+Two packs ship today. `default` is the sea-ink theme the family uses, carried as the site's own `web/src/themes/default.css`. `coreforge-ledger` is a print-derived theme under `packs/public/coreforge-ledger/`: warm paper and graphite, a rust accent, and a compact rhythm. Pack names carry the project that owns them (`<project>-<pack>`), so two trees can never collide on a bare `ledger` - the rule the family is moving to, and the reason the shell renamed its own pack (the manifest keeps `renamedFrom: ["ledger"]` as the record). Pick one with `theme.pack` in `site.config.js`; `check-pack` validates the name, the manifest, and every shipped pack, and `tests/theme-swap.test.cjs` proves a swap changes rhythm as well as color.
 
 In a stamped site, `packs/public/` is the site's own slot: the template ships it empty, and the pack you pick is a file the site owns, so a retune is a local edit and a rollback is a name change. To add a pack, create `packs/public/<name>/` with a `pack.json` (`schemaVersion: 1`, `name` matching the directory, `version`, `entry`) and the CSS it names. The pack must declare every color token and every scale token the layout reads, and each of its four schemes needs both halves; `node lib/gates/check-theme-pack.cjs --pack <name>` tells you what is missing.
 
 ## Picking a pack when you stamp
 
-`tresridge create <dir> --theme ledger` vendors the chosen pack into the site's own `packs/public/ledger/` and writes `theme.pack: 'ledger'`, so the first `sync` renders `active.css` and the docs theme from it. The same run accepts `--layout <kit>` (a directory under `packs/public/layouts/`) and `--profile <name>`. A name that resolves to nothing refuses before a single file is written, and `--profile` is checked against the route set the template actually ships, so a profile the shell cannot satisfy refuses now instead of failing `profile:check` later.
+`coreforge create <dir> --theme coreforge-ledger` vendors the chosen pack into the site's own `packs/public/coreforge-ledger/` and writes `theme.pack: 'coreforge-ledger'`, so the first `sync` renders `active.css` and the docs theme from it. The pre-rename name `--theme ledger` refuses, and the refusal names the new one (`it was renamed "coreforge-ledger" - pass --theme coreforge-ledger`): a rename is recorded, never aliased, because an alias that outlives its rename is a permanent second name for a pack that no longer has that name. The same run accepts `--layout <pack>` (a pack at `packs/public/<name>/` with a `layout.jsx`) and `--profile <name>`. A name that resolves to nothing refuses before a single file is written, and `--profile` is checked against the route set the template actually ships, so a profile the shell cannot satisfy refuses now instead of failing `profile:check` later.
 
 ## The cascade: shell, pack, overrides, site files
 
@@ -90,8 +89,8 @@ A site changes the shell by overriding a layer, never by forking one, and the ou
 
 | layer | owner | a re-stamp replaces it |
 | --- | --- | --- |
-| the shell (`templates/site/**`: layout, includes, assets) | tresridge | yes |
-| the pack (shared tokens) | tresridge or a pack author | yes |
+| the shell (`templates/site/**`: layout, includes, assets) | the shell | yes |
+| the pack (shared tokens) | the shell or a pack author | yes |
 | `theme.overrides` (this site's token delta) | the site | no |
 | `docs/assets/site.css` (this site's own rules) | the site | no |
 | `site.config.js` (identity) | the site | no |
@@ -103,6 +102,18 @@ To see where a tree stands, run the census:
     node lib/gates/shell-fork.cjs --root <tree> [--json]
 
 It classifies the tree's `docs/_layouts/default.html` as `template` (matches the shipped layout), `forked` (differs, and the report names the lines), or `absent`. It always exits 0: a fork is a fact to migrate, not a failure. The `--json` shape is what railyard's `doctor` renders.
+
+## A package section can style itself
+
+A projected package section is part of the one docs site and rides the site's single pack, which is what keeps the brand census possible. What it still needs is a hook, because "this section wants a wider table" should not cost a site-wide rule.
+
+`sync` writes the mount onto every page it projects as `section:`, and the layout turns that into `<html data-section="<mount>">`. A site's `docs/assets/site.css` can then scope a rule to one section, using the pack's tokens like every other rule:
+
+```css
+[data-section="security"] .table { --measure: var(--measure-wide); }
+```
+
+The attribute is derived, never authored: a package declares its `dir` and optional `mount` in `site.config.js`, and the section follows. A page the site writes itself has no `section`, so the attribute is simply absent.
 
 ## The paper, and the boot that paints it
 

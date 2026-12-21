@@ -402,7 +402,7 @@ try {
   // Read the tree once, then hold it to the contract root. A root above or below the
   // tree root reads as a plausible tree and yields a useless graph (0 edges, or one
   // "family" per file), so it is a usage refusal, never a silent pass.
-  const tree = readTree(root, { reader });
+  const tree = readTree(root, { reader, exclude: [declPath] });
   const rootErr = rootProblem(tree, root);
   if (rootErr) fail(rootErr.code, rootErr.detail, { hints: rootErr.hints });
 
@@ -417,7 +417,9 @@ try {
     if (has('--json')) { console.log(JSON.stringify(result, null, 2)); }
     else {
       console.log(`tresridge lint: ${result.families} families, ${result.records} records, ${result.edges} edges`);
-        printFindings(result.warnings, 'WARN', (w) => `  WARN  ${w.code}  ${w.record} .${w.field} -> "${w.target || ''}"`);
+        printFindings(result.warnings, 'WARN', (w) => (w.field
+          ? `  WARN  ${w.code}  ${w.record} .${w.field} -> "${w.target || ''}"`
+          : `  WARN  ${w.code}  ${w.record}  ${w.detail}`));
         printFindings(result.violations, 'FAIL', (v) => `  FAIL  ${v.code}  ${v.record}${v.field ? ' .' + v.field : ''}  ${v.detail}`);
       console.log(`  ${result.violations.length} violation(s), ${result.warnings.length} warning(s)`);
     }
