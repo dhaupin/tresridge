@@ -24,7 +24,7 @@ Prose on these pages flows - paragraphs keep their natural length, and nothing i
 
 | post | version | live |
 | --- | --- | --- |
-| [Announcing tresridge v1.3.0](/tresridge/discussions/announcing-v1.3.0/) | 1.3.0 | staged - not on npm yet |
+| [Announcing tresridge v1.3.0](/tresridge/discussions/announcing-v1.3.0/) | 1.3.0 | 2026-12-21 on npm |
 | [Announcing tresridge v1.2.0](/tresridge/discussions/announcing-v1.2.0/) | 1.2.0 | 2026-11-29 on npm |
 | [Announcing tresridge v1.1.0](/tresridge/discussions/announcing-v1.1.0/) | 1.1.0 | 2026-11-27 on npm |
 | [Announcing tresridge v1.0.0](/tresridge/discussions/announcing-v1.0.0/) | 1.0.0 | 2026-11-27 on npm |

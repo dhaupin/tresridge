@@ -376,3 +376,11 @@ on the count.
 - Frozen v1 grammar: the family table, the edge table, and five edge kinds (`ref`, `refs`, `nested`, `virtual`, `literal`). The fifth is the honesty kind.
 - The resolution rule is fixed as **inference, not contract**: it seeds a declaration and MUST NOT run at check time.
 - Name checked for collisions: `tresridge` free; `ridge` is a generic terrain noun in the reference corpus, not a named concept (unlike Forge).
+
+## 2026-12-21 - tresridge 1.3.0 cut
+
+- The shell moved 1.7.0 -> 1.10.2 in one `coreforge update`, and the update removed the publish lane: `release.publishers` had never been declared in `site.config.js`, so the tree read as a site that publishes nothing. Declaring it and re-running `publish declare` restored the lane; the first re-render came back **dispatch-only**, which would have made a pushed tag publish nothing, so `release.tagTrigger: true` was declared and the lane re-rendered with `push: tags: ['v*']` before the tag was cut.
+- Two defects were fixed on the way to the cut, both found by running the thing rather than reading it: the `WARN` row printed `.undefined -> ""` for any finding with no field (every pack rule, and the `required: false` downgrade), and `--reader json` read the tree's own `relations.json` as a record, so a JSON tree that keeps its declaration where every other tree keeps it was refused as `not-a-tree-root`. `readTree` takes `exclude` now and the CLI passes the declaration path, so the protection is the seam's, not the JSON reader's.
+- The docs own a page that described the reader seam wrongly (`walk` returning records, `parse` returning a field map); a reader written from it finds no quoted values and reports zero edges over a clean lint. That class - the silent pass - is the one the project exists to refuse, and it was published in the documentation. Fixed in the same cut.
+- Cut: `v1.3.0` tag -> publish (OIDC, provenance) -> release (tarball attached) -> verify (served sha512 against the registry, release against the tag). Lane green. `npm view tresridge version` = 1.3.0, `latest` = 1.3.0, clean install answers `--version` 1.3.0 and lints the fixture at 6 families / 13 records / 11 edges, 0 violations.
+- The announcement carries numbers measured from the installed 1.3.0 tarball: 26 files, 86103 bytes, vocabulary 15 codes, `lint-packs` 1 pack 0/0.
