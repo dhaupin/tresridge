@@ -85,7 +85,17 @@ about the tree is printed at all, so a gate cannot read a clean run out of a
 mistyped command.
 
 A `--rules` or `--reader` module that throws while loading is refused the same way
-(`rules-invalid`, `reader-invalid`) rather than escaping as a Node stack trace.
+(`rules-invalid`, `reader-invalid`) rather than escaping as a Node stack trace. A
+reader that throws while it *walks* or *parses* is refused as `reader-invalid`
+too, with the phase and the path in the detail: it is the host's module that is
+broken, and `internal-error` would send the reader to file a bug against this
+tool.
+
+A module that exports no `rules` array at all is refused by name, and the refusal
+says what it does export, because the misspelling (`export const rule`) used to
+arm nothing and let the run continue at exit `0`. An empty list is a different
+answer: the run happens, and the header says `rules: none from <module>` so a
+green verdict is never read as "my rules ran".
 
 ## The adoption on-ramp: `graph`
 

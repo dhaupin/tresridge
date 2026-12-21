@@ -336,6 +336,18 @@ export function parseProblem(result, file = '(record)') {
  * directory, stat 'abilities/blueslip.json'`, which reads as a missing file rather
  * than as the contract miss it is.
  */
+/**
+ * An error a HOST module caused (a reader that throws, a rules module that
+ * cannot load). It carries the refusal code the CLI reports, so a broken
+ * extension reads as the host's bug instead of `internal-error`, which tells a
+ * reader to file one against this tool.
+ */
+export function hostRefusal(message, code = 'reader-invalid') {
+  const err = new Error(message);
+  err.code = code;
+  return err;
+}
+
 export function walkProblem(files, root) {
   if (!Array.isArray(files)) return `reader.walk(${root}) must return an array of record paths, got ${shapeOf(files)}`;
   for (const file of files) {
@@ -354,7 +366,7 @@ export function readTree(root, opts = {}) {
     // The phase is named because a reader may index the tree during `walk` (this one
     // host's reader does), and its error then reads as a tresridge internal with no
     // way to tell where it came from.
-    throw new Error(`reader.walk(${root}) failed: ${err.message}`);
+    throw opts.reader ? hostRefusal(`reader.walk(${root}) failed: ${err.message}`) : new Error(`reader.walk(${root}) failed: ${err.message}`);
   }
   // The declaration is not a record. A reader that walks every file of a suffix
   // (`--reader json`) would otherwise hand the tree its own relations.json, and the
@@ -477,8 +489,9 @@ export function readTree(root, opts = {}) {
   // `unparseable-record` findings over a broken reader buries the one fact that
   // matters, so it is refused once, by name.
   if (parseFailures.length && parseFailures.length === files.length) {
-    throw new Error(`reader.parse() failed for all ${files.length} record(s), so the reader is the likely cause. `
-      + `First: ${parseFailures[0].file}: ${parseFailures[0].message}`);
+    const detail = `reader.parse() failed for all ${files.length} record(s), so the reader is the likely cause. `
+      + `First: ${parseFailures[0].file}: ${parseFailures[0].message}`;
+    throw opts.reader ? hostRefusal(detail) : new Error(detail);
   }
 
   return { root, families, records, idsByFamily, reader: reader.name, suffix };
