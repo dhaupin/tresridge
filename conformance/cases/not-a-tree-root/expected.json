@@ -2,5 +2,6 @@
   "violations": [
     "not-a-tree-root"
   ],
-  "warnings": []
+  "warnings": [],
+  "exit": 2
 }

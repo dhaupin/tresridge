@@ -1,6 +1,7 @@
 {
-  "violations": [
+  "violations": [],
+  "warnings": [],
+  "declaration": [
     "unknown-rule"
-  ],
-  "warnings": []
+  ]
 }
