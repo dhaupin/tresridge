@@ -14,7 +14,7 @@ The examples below use `npx tresridge`, which resolves from the registry. From a
 
 ```bash
 npx tresridge lint <tree> [--decl <file>] [--rules <module>] [--reader <module>] [--packs <dir>]... [--json] [--all]
-npx tresridge graph <tree> [--out <file>] [--against <file>] [--reader <module>] [--json]
+npx tresridge graph <tree> [--out <file>] [--against <file>] [--reader <module>] [--json] [--force]
 npx tresridge doctor <tree> [--decl <file>] [--rules <module>] [--reader <module>] [--packs <dir>]... [--json]
 npx tresridge rules [--json]
 npx tresridge lint-packs [<packs-dir>] [--deep] [--json]
@@ -101,6 +101,12 @@ npx tresridge graph data/ --out relations.json
 
 The residue - the fields the resolution rule could not resolve - is printed as a
 short, honest list: these need your call.
+
+A draft is a proposal, not the law. `graph` refuses to write over a file that
+already exists and differs from the draft (`graph-out-overwrites`, exit 2),
+whether or not `--out` named it: a draft carries no `kind`, no `required`, and
+none of the decisions inference cannot make. Writing the same draft twice is a
+no-op write; `--force` replaces a file deliberately.
 
 `--against <file>` turns `graph` into a drift gate. It diffs the declaration the
 tree implies against a committed one and reports what was added, removed, or

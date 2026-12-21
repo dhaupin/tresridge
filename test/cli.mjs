@@ -10,7 +10,7 @@
 // the real CLI over them.
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, symlinkSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -157,6 +157,43 @@ try {
     check('the text output reports probable refs', /probable: 1 field/.test(t.out), t.out.trim());
     check('the text output names the field', /fallacies\.edges\.to/.test(t.out), t.out.trim());
     check('the text output says how to declare it', /literal/.test(t.out), t.out.trim());
+  }
+
+  // --- an explicit --out may not replace the declaration ---------------------
+  // The DEFAULT path already refused to clobber an existing relations.json, but an
+  // explicit `--out` always wrote, so `graph data --out data/relations.json`
+  // replaced the law with a draft: no `kind`, no `required`, nothing a human
+  // decided. A draft is a proposal; `--force` is how a host says it means it.
+  {
+    const decl = JSON.stringify({
+      schemaVersion: 1,
+      families: [
+        { key: 'npcs', schema: 'NpcData', idPrefix: '' },
+        { key: 'zones', schema: 'ZoneData', idPrefix: '' },
+      ],
+      edges: [{ family: 'npcs', field: 'home_zone_id', target: 'zones', kind: 'ref', required: false }],
+    }, null, 2) + '\n';
+    const d = make({
+      'relations.json': decl,
+      'zones/zn_haven.tres': 'script_class="ZoneData"\nid = "zn_haven"\n',
+      'npcs/npc_smith.tres': 'script_class="NpcData"\nid = "npc_smith"\nhome_zone_id = "zn_haven"\n',
+    });
+    const target = join(d, 'relations.json');
+    const refused = cli(['graph', d, '--out', target]);
+    expectCode('an explicit --out over the declaration is refused', refused, 2);
+    check('the refusal names graph-out-overwrites', /graph-out-overwrites/.test(refused.err + refused.out), (refused.err + refused.out).trim().split('\n')[0]);
+    check('the declaration survives the refusal', readFileSync(target, 'utf8') === decl, 'the law was rewritten');
+    check('the refusal says how to mean it', /--force/.test(refused.err + refused.out), (refused.err + refused.out).trim());
+
+    const forced = cli(['graph', d, '--out', target, '--force']);
+    expectCode('--force writes over the declaration', forced, 0);
+    check('--force really replaced it', readFileSync(target, 'utf8') !== decl, 'nothing was written');
+    const again = cli(['graph', d, '--out', target]);
+    expectCode('writing the same draft twice is not a refusal', again, 0);
+
+    const fresh = join(d, 'draft.json');
+    expectCode('--out to a fresh path still writes', cli(['graph', d, '--out', fresh]), 0);
+    check('the fresh draft exists', existsSync(fresh), 'no draft written');
   }
 
   // A TOP-LEVEL `id` is record identity, never a reference. On the reference
