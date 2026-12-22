@@ -177,7 +177,7 @@ export async function loadPackDir(dir, source) {
     if (loaded.default == null) throw new Error(`pack ${source || dirName}: entry "${spec.entry}" has a null default export`);
     module = loaded.default;
   }
-  return { name: spec.name, spec, module, dir, source: source || dir };
+  return { name: spec.name, spec, module, exports: loaded, dir, source: source || dir };
 }
 
 // A declared armedCoverage is a CLAIM, and the host is the only side that can
@@ -258,8 +258,15 @@ export function runArmedRow(packDir, rel, { timeout = 120_000, maxBuffer = 4 * 1
 // profile's contract is `{ checks: [...] }`; a rule IS a check here, because
 // tresridge's checks and rules are the same shape by construction.
 export function checksOf(pack) {
-  const list = pack?.module?.checks ?? pack?.module?.rules;
-  return Array.isArray(list) ? list : [];
+  const m = pack?.module;
+  // A bare-array default export IS the check list - the most natural way to write
+  // one - and it used to read as "no checks" while the named export beside it was
+  // discarded by the default-export preference.
+  if (Array.isArray(m)) return m;
+  const list = m?.checks ?? m?.rules;
+  if (Array.isArray(list)) return list;
+  const named = pack?.exports?.checks ?? pack?.exports?.rules;
+  return Array.isArray(named) ? named : [];
 }
 
 // Scan a packs ROOT for pack dirs (the packs/public behavior): every immediate
