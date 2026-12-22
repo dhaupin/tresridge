@@ -387,6 +387,21 @@ try {
     check('a closed pipe keeps the exit code clean', r.status === 0, `exit ${r.status}`);
   }
 
+  // The verb list is the dispatch, and the docs publish it twice: a sentence that
+  // counts the verbs and the usage table. A sixth verb used to leave both saying
+  // five while every gate stayed green, so both are compared with the source.
+  {
+    const src = readFileSync(join(ROOT, 'bin', 'cli.mjs'), 'utf8');
+    const verbs = new Set([...src.matchAll(/cmd === '([a-z][a-z-]+)'/g)].map((m) => m[1]));
+    const docs = readFileSync(join(ROOT, 'docs', 'cli.md'), 'utf8');
+    const missing = [...verbs].filter((v) => !new RegExp(`tresridge ${v}\\b`).test(docs));
+    check('every verb the CLI dispatches is in the docs', missing.length === 0, `absent from docs/cli.md: ${missing.join(', ')}`);
+    const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+    const said = /ships (\w+) verbs/.exec(docs);
+    check('the docs count the verbs the CLI ships', Boolean(said) && WORDS[verbs.size] === said[1],
+      `docs say ${said ? said[1] : 'nothing'}, the CLI dispatches ${verbs.size}`);
+  }
+
   // An unknown flag was ignored: the run completed clean against the default
   // declaration, which is the one verdict a gate must never invent. A flag with
   // no value fell back to the default the same way.
