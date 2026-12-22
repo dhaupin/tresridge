@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format is based on
 
 The wall walk: every CLI surface exercised as a program, and the four places where a run could come back clean without having judged what it was asked to judge.
 
+### Added: the site content battery
+
+`test/content.mjs` (48 checks, `[10/10]` in `npm test`) judges what no other gate did: that each shared file projects byte-identically into its docs page, that no Liquid survives the projection, that the renderer turns the prose's tables into tables, that every route in `site.config.js` has a page component and every page component is routed, and that each shared page is listed in the docs nav. Mutation-tested both ways - an edited docs page and a renderer without the table branch each fail it.
+
 ### Content: why, what and how are one file with two surfaces
 
 The landing pages carried a second copy of the prose the docs lane already had, so a claim had to change in two places or in neither. `web/src/shared/{why,what,how}.md` is the only copy now: the pages render it and `coreforge sync` projects it into `docs/`. The seeded shell boilerplate ("Why a shell") never reached a commit - the original prose moved into the shared files instead.
