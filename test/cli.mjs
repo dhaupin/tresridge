@@ -1446,6 +1446,32 @@ export const reader = {
     check('nothing was written through the link', !existsSync(target), target);
   }
 
+  // -- a pack that cannot be read is not "no pack here" ----------------------
+  if (hasFifo) {
+    const d = make(CLEAN);
+    mkdirSync(join(d, 'packs', 'p1'), { recursive: true });
+    mkfifo(join(d, 'packs', 'p1', 'pack.json'));
+    const r = spawnSync(process.execPath, [CLI, 'lint', d, '--packs', join(d, 'packs')], { encoding: 'utf8', timeout: 20000 });
+    check('a FIFO pack.json does not hang the run', r.status !== null && r.signal === null, `signal ${r.signal}`);
+    expectCode('a FIFO pack.json is refused, not skipped', { code: r.status, err: r.stderr || '' }, 2);
+    check('the pack refusal says the manifest is not readable', /pack\.json is not readable .*not a regular file/.test(r.stderr || ''), (r.stderr || '').trim());
+  }
+  {
+    const d = make(CLEAN);
+    mkdirSync(join(d, 'packs', 'p1'), { recursive: true });
+    writeFileSync(join(d, 'packs', 'p1', 'pack.json'), '{ not json');
+    const r = cli(['lint', d, '--packs', join(d, 'packs')]);
+    expectCode('a corrupt pack.json under a scanned root is refused, not skipped', r, 2);
+    check('the corrupt refusal names the file', /pack\.json is not readable/.test(r.err), r.err.trim());
+  }
+  {
+    const d = make(CLEAN);
+    mkdirSync(join(d, 'packs', 'group'), { recursive: true });
+    const r = cli(['lint', d, '--packs', join(d, 'packs')]);
+    expectCode('a grouping directory with no manifest is still fine', r, 0);
+    check('the grouping directory is named, not silently ignored', /none loaded - no pack\.json in group/.test(r.out), r.out.trim().split('\n')[1] || r.out.trim());
+  }
+
 } finally {
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
 }
