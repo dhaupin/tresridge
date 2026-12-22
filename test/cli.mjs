@@ -377,6 +377,16 @@ try {
       `not emitted: ${[...inSpec].filter((c) => !usage.includes(c)).join(', ')}`);
   }
 
+  // A reader that closes the pipe first is not a crash: `rules | head` used to
+  // answer with an uncaught-EPIPE banner over the listing it had already
+  // delivered, and the catch dressed EPIPE as a usage code named after the OS.
+  {
+    const bin = fileURLToPath(new URL('../bin/cli.mjs', import.meta.url));
+    const r = spawnSync('bash', ['-c', `set -o pipefail; ${JSON.stringify(process.execPath)} ${JSON.stringify(bin)} rules | head -c 5 >/dev/null`], { encoding: 'utf8' });
+    check('a reader that closes the pipe gets an answer, not a stack banner', r.stderr.trim() === '', r.stderr.trim().slice(0, 200));
+    check('a closed pipe keeps the exit code clean', r.status === 0, `exit ${r.status}`);
+  }
+
   // An unknown flag was ignored: the run completed clean against the default
   // declaration, which is the one verdict a gate must never invent. A flag with
   // no value fell back to the default the same way.
