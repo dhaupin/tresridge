@@ -572,3 +572,11 @@ backstruct was probed for the same shape and did not reproduce it: its stdout is
 
 `check-docs.mjs` now walks every docs table whose first column is `Refusal` or `Code` and checks each name against the vocabulary, and it checks a heading that counts those rows in words against the rows themselves. Proven by mutation: `invented-refusal` is refused, "The five refusals" over four rows is refused, and both come back clean when restored.
 
+### Two suites nothing ran
+
+`test/hardening.mjs` and `test/cycle-memo.mjs` sat in the tree with 46 checks between them and no lane executed either: the battery listed ten steps and named neither, `check:tool` named neither, and no workflow did. Both pass when run by hand, which is why nothing was red - the checks were correct and never ran. The hardening suite is the one that guards this tool's own silent-pass class, so the guard was the thing unguarded.
+
+`npm test` is 13 steps now. `scripts/check-test-reach.mjs` reads `test/*.{mjs,cjs}` and requires each suite to be named by `test/battery.mjs` or a package.json script (a deliberate non-suite declares `test-reach: allow` in its header). Proven by mutation: a stray `test/orphan-probe.mjs` fails step 1, and the restored tree is clean.
+
+Why the shell's gate missed it: coreforge's TEST REACH reads `test_*.py` and `*.{test,spec}.*`, so `test/cli.mjs` and its siblings are not test files to it - its census of this repo was one file, `test/ship-from-download.test.cjs`. That is a shell-side gap worth reporting upstream, not something this repo can patch; the repo-side gate is the part it can own.
+
