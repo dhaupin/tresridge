@@ -1337,9 +1337,22 @@ export const reader = {
     const grouped = cli(['lint', d, '--packs', packs]);
     expectCode('a packs root holding a grouping dir exits 0, not 1', grouped, 0);
     check('a grouping dir is not a stack trace', !/at file:|Node\.js v/.test(grouped.err + grouped.out), (grouped.err + grouped.out).trim().split('\n')[0]);
-    check('a packs root that armed nothing names the grouping dir', /packs: none loaded - no pack\.json in public/.test(grouped.out), grouped.out.trim());
+    // `packs/<group>/<pack>/pack.json` is the layout both hosts use, so a child
+    // with no pack.json is descended through. Naming it and stopping meant
+    // `--packs ./packs` armed nothing on the reference tree.
+    check('a grouping dir is descended through, not named', /packs: warn-only@1\.0\.0 \(1 check\)/.test(grouped.out), grouped.out.trim());
     const groupedJson = JSON.parse(cli(['lint', d, '--packs', packs, '--json']).out);
-    check('--json names the dir it could not read as a pack', groupedJson.packs?.notPacks?.[0]?.name === 'public', JSON.stringify(groupedJson.packs));
+    check('--json loads the pack under the grouping dir', groupedJson.packs?.loaded?.[0]?.name === 'warn-only', JSON.stringify(groupedJson.packs));
+    check('a grouping dir that leads to a pack is not named as not-a-pack', (groupedJson.packs?.notPacks ?? []).length === 0, JSON.stringify(groupedJson.packs));
+    // The other half of the contract: a grouping dir holding no pack anywhere is
+    // still named, because "none loaded" without saying where it looked is the
+    // silent green this loader exists to avoid.
+    const hollow = make({ 'public/README.md': '# no pack here\n' });
+    const hollowRun = cli(['lint', d, '--packs', hollow]);
+    expectCode('a grouping dir holding no pack still exits 0', hollowRun, 0);
+    check('a grouping dir holding no pack is named', /packs: none loaded - no pack\.json in public/.test(hollowRun.out), hollowRun.out.trim());
+    const hollowJson = JSON.parse(cli(['lint', d, '--packs', hollow, '--json']).out);
+    check('--json names the grouping dir that led nowhere', hollowJson.packs?.notPacks?.[0]?.name === 'public', JSON.stringify(hollowJson.packs));
 
     const empty = make({});
     const nothing = cli(['lint', d, '--packs', empty]);
