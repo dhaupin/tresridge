@@ -528,3 +528,17 @@ Same defect as backstruct's, one step worse. backstruct's CI ran the default tie
 
 ACTION PINS is in that tier. It refuses a workflow action pinned to a moving tag, in a repo whose test workflow header says pins are exact because a moving tag is a supply-chain hole. `--all` passes here (50 gates, 2 skipped); `site:check` carries it now and `test/content.mjs` pins both the script and the workflow lane.
 
+### `doctor` said "needs declaring" about a field it had just counted as declared
+
+`doctor` over a tree whose declaration names an edge inference cannot name (`owner_id -> npcs`; inference only resolves `<family>_id`) printed:
+
+```
+  edges inferred:  0
+  needs declaring: 1 field(s)
+  declared edges:  1
+```
+
+One field, counted twice: as a need and as law. The 25 records behind it were `dangling-ref` violations - values naming nothing - which is a different fact from "this field has no declaration". `graph`'s residue carried the same row (its `probable` list was filtered against the declaration; `undeclared` never was), and the on-ramp's advice - declare it - adds a duplicate edge the validator then refuses.
+
+Both verbs filter against the declaration in force now, in the human line and in `--json`. The test builds the hand-named edge and reads `needsDeclaring`, the `declaration.edges` count and `graph`'s residue; it also keeps a tree with an undeclared `*_id` field to prove the filter does not empty the list. Proved by reverting each half and watching the two checks fail.
+

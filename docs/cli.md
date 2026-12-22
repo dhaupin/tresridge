@@ -164,7 +164,9 @@ npx tresridge graph data/ --out relations.json
 ```
 
 The residue - the fields the resolution rule could not resolve - is printed as a
-short, honest list: these need your call.
+short, honest list: these need your call. A field the declaration already names is
+answered and is not on it, so a declared edge whose values name nothing shows up
+in `lint` as `dangling-ref` instead of as a row telling you to declare it twice.
 
 A draft is a proposal, not the law. A draft carries no `kind`, no `required`, and
 none of the decisions inference cannot make, so `graph` will not replace one of

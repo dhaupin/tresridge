@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: `doctor` said "needs declaring" about a field it had just counted as declared
+
+Inference names an edge from the FIELD name (`home_zone_id` -> `zones`). A declaration may name an edge inference cannot (`owner_id` -> `npcs`), and that field sat in `residue.undeclared` forever. `doctor` printed it as a need while counting the same edge under `declared edges`:
+
+```
+  edges inferred:  0
+  needs declaring: 1 field(s)
+  declared edges:  1
+  violations:      25
+```
+
+Following that row adds a duplicate edge, which the declaration validator refuses. `graph` had the same row in its residue list (its `probable` list was already filtered against the declaration; `undeclared` was not).
+
+Both verbs now filter against the declaration in force, in the human line and in `--json` (`needsDeclaring`, `probableDeclaring`, `residue.undeclared`). What is left is what is actually open, and a declared field whose values name nothing stays a `dangling-ref` violation.
+
 ### Fixed: the opt-in gate tier ran in no lane
 
 `site:check` ran `coreforge check`, and CI runs `npm run site:check`. Neither carried `--all`, so the 11 opt-in gates were judged by nothing - not by CI, not by `npm run check`. ACTION PINS is one of them: it reads every `uses:` in `.github/workflows/` and refuses a ref that is not a full SHA. A pull request could pin an action to a moving tag and pass every lane this repo has.
