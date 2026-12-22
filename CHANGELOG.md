@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Documented: a double star is a run of characters, not a directory wildcard
+
+`*` no longer crosses a segment, but `**` is still `.*`, so the slash after it is literal: `npcs/**/*.tres` matches `npcs/deep/a.tres` and not `npcs/a.tres`, while `npcs/**` matches both. SPEC section 9 and `docs/refusals.md` say so now, and a CLI check pins the pair, because a host who writes the bash form and gets a violation should be able to read why.
+
 ### Fixed: the baseline whose teeth were painted on
 
 SPEC section 9 calls `expires` "the teeth" and lets a host omit it only when the row carries a MIGRATION-NOTE. Nothing read that: a baseline of `{ code, reason }` excused its refusal forever and the run printed `0 violation(s), 0 warning(s)` - a permanent hole, silently. An `expires` was trusted rather than read, so `"2026-13-01"` parsed to `Invalid Date`, which is never `< now`: a typo'd clock never ran out while the row looked like it had one.
