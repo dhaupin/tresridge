@@ -359,6 +359,63 @@ try {
     check('the shipped pack declares requires', Array.isArray(manifest.requires) && manifest.requires.includes('tres-tree'),
       JSON.stringify(manifest.requires));
   }
+  // --- the severity a rule declares is the default for its findings ----------
+  // The rule contract says "severity is the default; a finding may override it",
+  // and the pipeline read only the CORE registry. A pack or `--rules` module that
+  // declared `warning` therefore had its findings counted as violations: exit 1
+  // where the author asked for a note, and the campaign's warning branch was
+  // unreachable (both its arms read 'PASSED').
+  {
+    const { lint } = await import('../src/lint.mjs');
+    const { readTree } = await import('../src/tres.mjs');
+    const tree = tmp();
+    mkdirSync(join(tree, 'npcs'), { recursive: true });
+    writeFileSync(join(tree, 'relations.json'), JSON.stringify({ schemaVersion: 1, families: [{ key: 'npcs', schema: 'NpcData', idPrefix: '' }], edges: [] }));
+    writeFileSync(join(tree, 'npcs', 'npc_a.tres'), 'id = "npc_a"\nlegacy = "yes"\n');
+    const decl = JSON.parse(readFileSync(join(tree, 'relations.json'), 'utf8'));
+    const seen = readTree(tree);
+    const rule = (severity, findings) => ({
+      code: 'legacy/field', severity, scope: 'tree', run: () => findings(seen),
+    });
+    const fired = (t) => t.records.filter((rec) => rec.fields.has('legacy'))
+      .map((rec) => ({ code: 'legacy/field', record: rec.file, detail: 'legacy field' }));
+    const opts = (r) => ({ vocabulary: ['legacy/field', 'dangling-ref'], extraRules: [r] });
+
+    const asWarning = lint(seen, decl, opts(rule('warning', fired)));
+    check('a rule declaring warning produces a WARNING, not a violation',
+      asWarning.warnings.length === 1 && asWarning.violations.length === 0,
+      `violations ${asWarning.violations.length}, warnings ${asWarning.warnings.length}`);
+    const asViolation = lint(seen, decl, opts(rule('violation', fired)));
+    check('a rule declaring violation still produces a violation',
+      asViolation.violations.length === 1 && asViolation.warnings.length === 0,
+      `violations ${asViolation.violations.length}, warnings ${asViolation.warnings.length}`);
+    const overridden = lint(seen, decl, opts(rule('violation', (t) => fired(t).map((f) => ({ ...f, severity: 'warning' })))));
+    check('a finding may still override its rule severity',
+      overridden.warnings.length === 1 && overridden.violations.length === 0,
+      `violations ${overridden.violations.length}, warnings ${overridden.warnings.length}`);
+    // A host rule reusing a core code may not soften the core refusal.
+    const dangling = makeTree({ 'npc_a.tres': 'id = "npc_a"\nzone_id = "zn_gone"\n' });
+    const ddecl = JSON.parse(readFileSync(join(dangling, 'relations.json'), 'utf8'));
+    ddecl.edges = [{ family: 'npcs', field: 'zone_id', target: 'npcs', kind: 'ref' }];
+    const softened = lint(readTree(dangling), ddecl, {
+      vocabulary: ['legacy/field', 'dangling-ref'],
+      extraRules: [{ code: 'dangling-ref', severity: 'warning', scope: 'tree', run: () => [] }],
+    });
+    check('a host rule declaring a core code warning cannot soften the core refusal',
+      softened.violations.some((v) => v.code === 'dangling-ref') && !softened.warnings.some((w) => w.code === 'dangling-ref'),
+      JSON.stringify({ v: softened.violations.map((v) => v.code), w: softened.warnings.map((w) => w.code) }));
+  }
+
+  // --- the entry's checks are read in every shape a pack may write -----------
+  {
+    const root = tmp();
+    const bare = makePack({ root, name: 'bare-array', entry: 'export const checks = [{ code: "x/y" }];\nexport default checks;\n' });
+    const named = makePack({ root, name: 'named-only', entry: 'export const checks = [{ code: "x/y" }];\nexport default { name: "named-only" };\n' });
+    check('a bare-array default export is the check list',
+      checksOf(await loadPackDir(bare, 'bare-array')).length === 1, String(checksOf(await loadPackDir(bare, 'bare-array')).length));
+    check('a default export without checks falls back to the named one',
+      checksOf(await loadPackDir(named, 'named-only')).length === 1, String(checksOf(await loadPackDir(named, 'named-only')).length));
+  }
 } finally {
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
 }

@@ -18,6 +18,18 @@ CRLF was already tolerated; a BOM was not. The marker made the first line unread
 
 Both readers strip one leading `U+FEFF` now. The strip only removes the marker: a BOM'd record with a real dangling ref still refuses, and names the record.
 
+### Fixed: a rule's declared severity was never read
+
+The rule contract says `severity` is the default and a finding may override it. The pipeline read the finding, then the **core registry**, and never the rule: a pack rule or a `--rules` module that declared `severity: 'warning'` had its findings counted as violations, so a host asking for a note got exit 1. Core rules only appeared to work because their registry entries carry the same value.
+
+The severity map is built from the rules actually run now, with core entries last so a host rule reusing a core code cannot soften a standing refusal.
+
+That also left the pack campaign's warning branch dead - `warned.length ? 'PASSED' : 'PASSED'` reads the same on both arms - so a warning rule that fired and a rule that found nothing pinned one verdict, and the ledger could not see either start or stop firing. `FIRED` is its own verdict now, with the finding in `detail`.
+
+### Fixed: a pack whose default export is the array was read as having no checks
+
+`checksOf` looked only at `module.checks`/`module.rules` after the loader preferred the default export, so a pack that wrote `export const checks = [...]; export default checks;` was refused as "entry exposes no checks[]" - and in fixture mode censused zero in silence. A bare-array default is the list now, and a default object without checks falls back to the named export.
+
 ### Fixed: a path the lint dropped, and a count that read as nothing to see
 
 `lint-packs` read its directory from `argv[1]` only, so `lint-packs --deep packs` dropped the path and judged the package's own packs - a green verdict about a directory nobody named. The path is now the one positional anywhere after the command, and two of them are a usage error rather than one silently winning.

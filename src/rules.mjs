@@ -868,10 +868,22 @@ export function runRules(tree, decl, opts = {}) {
 
   const { kept, notes } = applyBaselines([...declFindings, ...all], decl.baselines, opts.now);
 
+  // The severity a RULE declares is the default for its findings ("severity is the
+  // default; a finding may override it"). Reading only the core registry meant a
+  // host or pack rule that declared `warning` had its findings counted as
+  // violations: the documented default, silently ignored. Core entries come last so
+  // a host rule reusing a core code cannot weaken a standing refusal.
+  const severityByCode = new Map([
+    ...extra.map((r) => [r.code, r.severity]),
+    ...RULES.map((r) => [r.code, r.severity]),
+    ['baseline-expired', 'violation'],
+    ['baseline-unmatched', 'warning'],
+  ]);
+
   const violations = [];
   const warnings = [];
   for (const f of [...kept, ...notes]) {
-    const severity = f.severity || severityOf(f.code);
+    const severity = f.severity || severityByCode.get(f.code) || 'violation';
     (severity === 'warning' ? warnings : violations).push(f);
   }
 
@@ -897,9 +909,3 @@ export function runRules(tree, decl, opts = {}) {
   };
 }
 
-const SEVERITY_BY_CODE = new Map(RULES.map((r) => [r.code, r.severity]));
-function severityOf(code) {
-  if (code === 'baseline-expired') return 'violation';
-  if (code === 'baseline-unmatched') return 'warning';
-  return SEVERITY_BY_CODE.get(code) || 'violation';
-}

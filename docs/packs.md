@@ -46,6 +46,10 @@ Two laws bind a host rule:
 1. **It may not invent a code.** The code must be in the vocabulary the host handed the lint, or the run refuses the module as `rules-invalid` (exit 2, before any verdict: the host's contract is what is wrong, not the corpus). A *baseline* naming a code the vocabulary does not carry is the finding `unknown-rule`, which is a different question. Adding a code is a data edit to the host's own `refusals.json`, not a fork.
 2. **It may not weaken a standing refusal.** Host rules add findings. No hook removes one; a refusal is excused only by a baseline, on the record, with a reason and a clock.
 
+A rule's `severity` is the default for its findings, and a finding may override it per instance (`{ code, record, severity: 'warning', detail }`). A rule declaring `warning` produces warnings, not violations: warnings are printed and do not fail the run. Core codes keep their vocabulary severity whatever a host rule says, which is the second law above.
+
+`scope` decides when the rule runs: `'tree'` (the default) after the tree is read, `'declaration'` against the declaration itself.
+
 ## Packs
 
 A pack is the durable form of that bundle: a directory carrying a `pack.json` and an entry module, conforming to [packstruct](https://github.com/dhaupin/packstruct) v1. A pack's `checks[]` are host rules: the same objects, run through the same pipeline, bound by the same two laws. Its `vocabulary` is merged into the run before its rules are judged, so a pack adds codes exactly as a host module does.

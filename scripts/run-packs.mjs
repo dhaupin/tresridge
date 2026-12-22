@@ -21,7 +21,16 @@
 //              EXIT CONTRACT is the whole claim - 0 when every pack loads,
 //              non-zero with the offending pack named when one refuses.
 //
-// Verdict taxonomy (family): BOUNDED / PASSED / EXPLOITED.
+// Verdict taxonomy (family): BOUNDED / PASSED / FIRED / EXPLOITED.
+//
+//   BOUNDED    no target tree was armed; the rule judged nothing
+//   PASSED     armed, and the rule found nothing
+//   FIRED      armed, and a WARNING-severity rule fired (the law bent, not broken)
+//   EXPLOITED  armed, and a violation-severity rule fired
+//
+// FIRED exists because PASSED used to cover it: a warning rule that fired and a
+// rule that found nothing pinned the same verdict, so the ledger could not see
+// either one start or stop firing.
 //
 //   node scripts/run-packs.mjs                      # campaign over packs/public
 //   node scripts/run-packs.mjs --tree <dir>         # arm a real .tres tree
@@ -137,12 +146,13 @@ for (const pack of loaded.packs) {
   for (const c of checks) {
     const mine = result.violations.filter((v) => v.pack === pack.name && v.code === c.code);
     const warned = result.warnings.filter((w) => w.pack === pack.name && w.code === c.code);
-    const verdict = mine.length ? 'EXPLOITED' : warned.length ? 'PASSED' : 'PASSED';
+    const verdict = mine.length ? 'EXPLOITED' : warned.length ? 'FIRED' : 'PASSED';
+    const said = mine.length ? mine : warned;
     rows.push({
       id: `${pack.name}:${c.code}`,
       pack: pack.name,
       verdict,
-      detail: mine.length ? mine.map((m) => `${m.record}${m.field ? '.' + m.field : ''}: ${m.detail}`).join('; ') : undefined,
+      detail: said.length ? said.map((m) => `${m.record}${m.field ? '.' + m.field : ''}: ${m.detail}`).join('; ') : undefined,
     });
   }
 }
@@ -180,7 +190,7 @@ if (asJson) {
 } else {
   for (const s of loaded.skipped) console.log(`  SKIP  ${s.name}  (${s.reason}) ${s.detail}`);
   for (const row of rows) {
-    const mark = row.verdict === 'EXPLOITED' ? 'FAIL' : row.verdict === 'BOUNDED' ? 'BOUND' : 'PASS';
+    const mark = row.verdict === 'EXPLOITED' ? 'FAIL' : row.verdict === 'BOUNDED' ? 'BOUND' : row.verdict === 'FIRED' ? 'WARN' : 'PASS';
     console.log(`  ${mark.padEnd(5)} ${row.id}${row.detail ? '  ' + row.detail : ''}`);
   }
   const counts = rows.reduce((a, r) => ((a[r.verdict] = (a[r.verdict] || 0) + 1), a), {});
