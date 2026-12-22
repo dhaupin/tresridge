@@ -31,6 +31,7 @@
  */
 
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readTree } from '../src/tres.mjs';
@@ -190,6 +191,42 @@ for (const rel of targets) {
         break;
       }
     }
+  }
+}
+
+// A fenced JSON snippet in the docs is a shape claim about `--json` output, and
+// nothing read them: docs/cli.md's refusal example could name `{"cod": ..., "hnts": []}`
+// - keys this build never emits - and the whole battery stayed green, because the
+// snippet was prose to every gate. A snippet that publishes the refusal object is
+// compared with a refusal this build actually prints: same keys at the same depths,
+// same `code`, and the exit code the run returned.
+{
+  const flat = (o, at = '', out = []) => {
+    out.push(at || '.');
+    if (o && typeof o === 'object' && !Array.isArray(o)) for (const k of Object.keys(o)) flat(o[k], at ? `${at}.${k}` : k, out);
+    return out;
+  };
+  const real = spawnSync(process.execPath, ['bin/cli.mjs', 'lint', join(ROOT, 'no-such-tree'), '--json'], { cwd: ROOT, encoding: 'utf8' });
+  let actual = null;
+  try { actual = JSON.parse(real.stdout); } catch (err) {
+    problems.push(`a missing tree with --json printed no object to compare the docs against (${err.message})`);
+  }
+  let seen = 0;
+  if (actual) {
+    const want = flat(actual).sort().join(', ');
+    for (const name of readdirSync(join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).sort()) {
+      const rel = `docs/${name}`;
+      for (const [, body] of readFileSync(join(ROOT, rel), 'utf8').matchAll(/```json\n(\{[^\n]*"ok":\s*false[^\n]*\})\n```/g)) {
+        let said;
+        try { said = JSON.parse(body); } catch { problems.push(`${rel} publishes a refusal example that is not JSON: ${body.slice(0, 80)}`); continue; }
+        const got = flat(said).sort().join(', ');
+        if (got !== want) problems.push(`${rel} publishes a refusal shape {${got}} and this build prints {${want}}`);
+        if (said.exit !== real.status) problems.push(`${rel} publishes exit ${said.exit} for \`${said.error?.code}\` and this build returns ${real.status}`);
+        if (said.error?.code !== actual.error?.code) problems.push(`${rel} publishes \`${said.error?.code}\` as the refusal a missing tree earns, and this build returns \`${actual.error?.code}\``);
+        seen++;
+      }
+    }
+    if (!seen) problems.push('no docs page publishes the refusal object a --json call prints, and docs/cli.md is where the contract lives');
   }
 }
 
