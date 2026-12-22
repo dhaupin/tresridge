@@ -557,6 +557,45 @@ try {
       JSON.stringify(parsed));
   }
 
+  // -- residue counts what is open, never what the declaration already names ---
+  {
+    // Inference names an edge only when the FIELD name maps to a family
+    // (`home_zone_id` -> zones). A declaration may name an edge inference cannot
+    // (`owner_id` -> npcs), and that field then sat in `residue.undeclared`
+    // forever: `doctor` printed "1 field needs declaring" beside "1 declared
+    // edge" - the same field - and `graph` listed a row the law already answers.
+    // Following the row adds a duplicate edge, which the validator refuses.
+    const declared = JSON.stringify({
+      schemaVersion: 1,
+      families: [
+        { key: 'npcs', schema: 'NpcData', idPrefix: '' },
+        { key: 'zones', schema: 'ZoneData', idPrefix: '' },
+      ],
+      edges: [
+        { family: 'npcs', field: 'home_zone_id', target: 'zones', kind: 'ref', required: true },
+        { family: 'npcs', field: 'owner_id', target: 'npcs', kind: 'ref', required: false },
+      ],
+    }, null, 2) + '\n';
+    const d = make({
+      'relations.json': declared,
+      'zones/zn_haven.tres': 'script_class="ZoneData"\nid = "zn_haven"\n',
+      'npcs/npc_smith.tres': 'script_class="NpcData"\nid = "npc_smith"\nhome_zone_id = "zn_haven"\nowner_id = "npc_smith"\n',
+    });
+    const doc = cli(['doctor', d, '--json']);
+    expectCode('doctor over a hand-named declared edge exits 0', doc, 0);
+    const parsed = JSON.parse(doc.out);
+    check('doctor does not count a declared field as needing declaration', parsed.needsDeclaring === 0, JSON.stringify(parsed));
+    check('the hand-named edge is counted as declared', parsed.declaration.edges === 2, JSON.stringify(parsed.declaration));
+    const draft = JSON.parse(cli(['graph', d, '--json']).out);
+    check('graph residue excludes a field the declaration names',
+      Array.isArray(draft.residue.undeclared) && !draft.residue.undeclared.some((u) => u.field === 'owner_id'),
+      JSON.stringify(draft.residue.undeclared));
+    // An undeclared *_id field is still residue: the filter must not empty the list.
+    const open = make({ ...CLEAN, 'npcs/npc_ghost.tres': 'script_class="NpcData"\nid = "npc_ghost"\nfaction_id = "x"\n' });
+    const openDoc = JSON.parse(cli(['doctor', open, '--json']).out);
+    check('an undeclared *_id field is still counted', openDoc.needsDeclaring === 1, JSON.stringify(openDoc));
+  }
+
   // -- doctor refuses rather than summarising an unjudged tree ---------------
   // `doctor` is the first verb a host runs. Exiting 0 over a tree it never judged
   // is the silent pass the whole contract exists to stop.

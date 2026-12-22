@@ -411,6 +411,9 @@ function resolveDecl(spec) {
   return { path: join(root, 'relations.json') };
 }
 const declPath = resolveDecl(flag('--decl')).path;
+// A field the declaration names is answered: `graph`'s residue and `doctor`'s
+// "needs declaring" both count what is still open, never what is already law.
+const declaredFieldNames = (decl) => new Set((decl.edges || []).map((e) => `${e.family}.${String(e.field).replace(/\[\]/g, '')}`));
 
 /**
  * Read a declaration, naming the file when it is not JSON.
@@ -652,7 +655,13 @@ try {
       // declared probable field is the ANSWER to a residue row, so the drift gate must
       // still see the row to exempt it). Only the REPORT shrinks.
       let reportable = residue.probable || [];
-      if (existsSync(knownPath) && residue.probable) {
+      // `undeclared` is answered by the declaration in exactly the same way: a field
+      // the declaration names does not need declaring. It was reported unfiltered, so
+      // a tree whose declared field carries values that name nothing (a dangling ref,
+      // which `lint` reports as `dangling-ref`) was told the field needed declaring -
+      // and following that advice adds a duplicate edge.
+      let openUndeclared = residue.undeclared || [];
+      if (existsSync(knownPath)) {
         const known = readDeclaration(knownPath);
         // The declaration is read RAW here (it may be the draft target, not a lint
         // input), so validate it before dereferencing `edges`. Without this a
@@ -661,8 +670,9 @@ try {
         if (knownErrors.length) {
           failDeclaration(knownErrors);
         }
-        const named = new Set((known.edges || []).map((e) => `${e.family}.${String(e.field).replace(/\[\]/g, '')}`));
-        reportable = residue.probable.filter((p) => !named.has(`${p.family}.${p.field}`));
+        const named = declaredFieldNames(known);
+        if (residue.probable) reportable = residue.probable.filter((p) => !named.has(`${p.family}.${p.field}`));
+        openUndeclared = (residue.undeclared || []).filter((u) => !named.has(`${u.family}.${u.field}`));
       }
       if (against) {
         const againstPath = isAbsolute(against) ? against : resolve(process.cwd(), against);
@@ -758,11 +768,11 @@ try {
     // A machine cannot see stderr's "NOT written", and `--json` with `--out` DOES
     // write: the side effect is named in the data, so a host never has to guess
     // whether the draft it asked for exists.
-    if (has('--json')) { console.log(JSON.stringify({ declaration, residue: { ...residue, probable: reportable }, written: writes ? outPath : null }, null, 2)); }
+    if (has('--json')) { console.log(JSON.stringify({ declaration, residue: { ...residue, undeclared: openUndeclared, probable: reportable }, written: writes ? outPath : null }, null, 2)); }
     else {
       console.log(`tresridge graph: ${tree.families.length} families, ${tree.records.length} records, ${declaration.edges.length} edges inferred`);
-      console.log(`  residue: ${residue.undeclared.length} field(s) need declaration`);
-      for (const u of residue.undeclared.slice(0, 20)) console.log(`    ${String(u.count).padStart(4)}  ${u.family}.${u.field}`);
+      console.log(`  residue: ${openUndeclared.length} field(s) need declaration`);
+      for (const u of openUndeclared.slice(0, 20)) console.log(`    ${String(u.count).padStart(4)}  ${u.family}.${u.field}`);
       // A field the naming rule cannot see, whose values ARE ids elsewhere. Printed
       // because the alternative is a blank page: the on-ramp reported "0 edges, 0
       // residue" over a tree carrying 2,000 references (issue #22).
@@ -795,14 +805,21 @@ try {
     if (declErrors.length) {
       failDeclaration(declErrors);
     }
+    // Same rule as `graph`: what the declaration names is not open. Without it the
+    // summary said "1 field needs declaring" next to "1 declared edge" - the same
+    // field - and the 25 records behind it were `dangling-ref` violations, not
+    // missing declarations.
+    const named = declaredFieldNames(decl);
+    const openUndeclared = (residue.undeclared || []).filter((u) => !named.has(`${u.family}.${u.field}`));
+    const openProbable = (residue.probable || []).filter((p) => !named.has(`${p.family}.${p.field}`));
     const result = lint(tree, decl, lintOpts);
     if (has('--json')) {
       console.log(JSON.stringify({
         families: tree.families.length,
         records: tree.records.length,
         edgesInferred: declaration.edges.length,
-        needsDeclaring: residue.undeclared.length,
-              probableDeclaring: (residue.probable || []).length,
+        needsDeclaring: openUndeclared.length,
+        probableDeclaring: openProbable.length,
         declaration: { path: declPath, edges: decl.edges.length },
         violations: result.violations,
         warnings: result.warnings,
@@ -811,8 +828,8 @@ try {
       console.log(`tresridge doctor: ${tree.families.length} families, ${tree.records.length} records`);
       printPackReport();
       console.log(`  edges inferred:  ${declaration.edges.length}`);
-      console.log(`  needs declaring: ${residue.undeclared.length} field(s)`);
-            const probN = (residue.probable || []).length;
+      console.log(`  needs declaring: ${openUndeclared.length} field(s)`);
+      const probN = openProbable.length;
             if (probN) console.log(`  probable refs:   ${probN} field(s) not *_id named (see \`graph\`)`);
       console.log(`  declared edges:  ${decl.edges.length}`);
       console.log(`  violations:      ${result.violations.length}`);
