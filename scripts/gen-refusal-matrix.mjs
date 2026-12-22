@@ -238,7 +238,7 @@ const cases = [
   {
     id: 'unknown-rule',
     // a baseline naming a code the vocabulary does not carry
-    baselines: [{ code: 'not-a-real-code', record: 'x', reason: 'should be refused' }],
+    baselines: [{ code: 'not-a-real-code', record: 'x', reason: 'should be refused', expires: '2027-01-01' }],
     expect: { codes: ['unknown-rule'] },
   },
   {
@@ -251,8 +251,31 @@ const cases = [
   {
     id: 'baseline-unmatched',
     // a baseline that matches nothing is reported so it can be retired
-    baselines: [{ code: 'dangling-ref', record: 'npcs/npc_ghost.tres', reason: 'stale excuse' }],
+    baselines: [{ code: 'dangling-ref', record: 'npcs/npc_ghost.tres', reason: 'stale excuse', expires: '2027-01-01' }],
     expect: { codes: [], warnCodes: ['baseline-unmatched'] },
+  },
+  {
+    id: 'baseline-no-clock',
+    // SPEC section 9: a mitigation with no expiry is a permanent hole. Omitting
+    // `expires` used to excuse the refusal forever and report nothing at all.
+    baselines: [{ code: 'dangling-ref', field: 'home_zone_id', reason: 'known gap, no clock' }],
+    add: { 'npcs/npc_smith.tres': 'script_class="NpcData"\nid = "npc_smith"\nhome_zone_id = "zn_missing"\n' },
+    expect: { codes: ['unknown-rule'], warnCodes: [] },
+  },
+  {
+    id: 'baseline-bad-clock',
+    // an `expires` nothing can read never runs out, so the teeth are gone and
+    // the row looks like it has them
+    baselines: [{ code: 'dangling-ref', field: 'home_zone_id', reason: 'known gap', expires: '2026-13-01' }],
+    add: { 'npcs/npc_smith.tres': 'script_class="NpcData"\nid = "npc_smith"\nhome_zone_id = "zn_missing"\n' },
+    expect: { codes: ['unknown-rule'], warnCodes: [] },
+  },
+  {
+    id: 'baseline-note-no-clock',
+    // the one way a clockless row is allowed: the reason carries a MIGRATION-NOTE
+    baselines: [{ code: 'dangling-ref', field: 'home_zone_id', reason: 'MIGRATION-NOTE: gold resolves at load until 2.0 (SPEC section 10)' }],
+    add: { 'npcs/npc_smith.tres': 'script_class="NpcData"\nid = "npc_smith"\nhome_zone_id = "zn_missing"\n' },
+    expect: { codes: [], warnCodes: [] },
   },
   {
     id: 'not-a-tree-root',

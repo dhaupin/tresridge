@@ -24,7 +24,7 @@ A refusal is a named code, not a stack trace and not a silent pass. Every code a
 | `dangling-ref` | violation | 7 | a declared edge names a target no record in the target family carries |
 | `cycle` | violation | 7 | a declared scalar ref chain returns to its start |
 | `duplicate-edge` | violation | 4 | two edges declare the same (family, field) |
-| `unknown-rule` | violation | 7 | a host module, pack, or baseline names a refusal code the vocabulary does not carry |
+| `unknown-rule` | violation | 7 | a host module, pack, or baseline carries something the matcher cannot honour - a code the vocabulary does not carry, an unread key, or a clock nothing can read |
 | `baseline-expired` | violation | 9 | a baseline's expiry has passed; the acknowledged refusal is no longer excused |
 | `baseline-unmatched` | warning | 9 | a baseline excuses a refusal that no longer occurs; reported so it can be retired |
 | `not-a-tree-root` | violation | 1 | the root passed is not the tree root: its children are records (a family directory), or one family spans many directories and schemas (a directory above the tree root), so no edge can resolve |
@@ -56,7 +56,8 @@ The rules that keep a baseline from becoming a suppression:
 - The `reason` must be non-empty.
 - `record` and `field` are optional matchers and accept `*` and `?` globs.
 - A key the matcher does not read is refused, so a typo cannot silently widen a narrow row into a catch-all.
-- `expires` is the teeth: past it, the refusal returns and the lint reports `baseline-expired`.
+- `expires` is the teeth: past it, the refusal returns and the lint reports `baseline-expired`. A row with no `expires` is refused unless its `reason` carries a `MIGRATION-NOTE` - a mitigation with no clock is a permanent hole.
+- `expires` must be a date the tool can read. `"2026-13-01"` and `"next tuesday"` are refused rather than treated as "no clock": an unreadable clock never runs out.
 - A baseline that no longer matches anything is reported as `baseline-unmatched`, so a stale excuse can be retired.
 
 ## Reading it as data

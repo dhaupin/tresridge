@@ -342,6 +342,14 @@ export const RULES = [
       for (const b of ctx.decl.baselines || []) {
         if (!codes.has(b?.code)) out.push({ code: 'unknown-rule', record: b?.code || '(baseline)', detail: `baseline names a refusal code the vocabulary does not carry: ${JSON.stringify(b?.code)}` });
         if (!b?.reason || !String(b.reason).trim()) out.push({ code: 'unknown-rule', record: b?.code || '(baseline)', detail: `baseline MUST carry a non-empty reason - a silent suppression is politeness theater` });
+        // `expires` is the teeth (SPEC section 9). A row with no clock excuses
+        // forever, and a clock nothing can read never runs out - both are the
+        // permanent hole the spec names, and both used to pass in silence.
+        if (b?.expires === undefined) {
+          if (!/MIGRATION-NOTE/.test(String(b?.reason || ''))) out.push({ code: 'unknown-rule', record: b?.code || '(baseline)', detail: `baseline carries no expires - a mitigation with no clock is a permanent hole; give it an expires date, or carry a MIGRATION-NOTE in the reason (SPEC section 9)` });
+        } else if (typeof b.expires !== 'string' || Number.isNaN(Date.parse(b.expires))) {
+          out.push({ code: 'unknown-rule', record: b?.code || '(baseline)', detail: `baseline expires is not a date: ${JSON.stringify(b.expires)} - an unreadable clock never runs out, so the row would excuse forever` });
+        }
         // An unknown key is IGNORED by the matcher, which turns a narrow row into
         // a catch-all - a silent suppression. Refuse it instead.
         for (const k of Object.keys(b || {})) {
@@ -774,6 +782,7 @@ export function applyBaselines(findings, baselines, now = new Date()) {
   if (!list.length) return { kept: findings, notes: [] };
 
   const matched = new Set();
+  const expiredRows = new Set();
   const expired = [];
   const kept = [];
 
@@ -782,6 +791,7 @@ export function applyBaselines(findings, baselines, now = new Date()) {
     for (const b of list) {
       if (!matches(b, f)) continue;
       if (b.expires && new Date(b.expires) < now) {
+        expiredRows.add(b);
         expired.push({ code: 'baseline-expired', record: b.record || f.record, field: f.field, detail: `baseline for ${f.code} expired ${b.expires}: ${b.reason}` });
         continue;
       }
@@ -794,7 +804,9 @@ export function applyBaselines(findings, baselines, now = new Date()) {
 
   const notes = [...expired];
   for (const b of list) {
-    if (!matched.has(b) && !expired.some((e) => e.record === (b.record || e.record) && e.detail.endsWith(b.reason))) {
+    // Row identity, not a reason string: two rows sharing a reason used to hide
+    // the unmatched one behind the expired one's note.
+    if (!matched.has(b) && !expiredRows.has(b)) {
       notes.push({ code: 'baseline-unmatched', record: b.record || '(any)', field: b.field, detail: `baseline excuses ${b.code} but nothing matched it - retire it: ${b.reason}` });
     }
   }

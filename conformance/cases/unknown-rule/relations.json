@@ -45,7 +45,8 @@
     {
       "code": "not-a-real-code",
       "record": "x",
-      "reason": "should be refused"
+      "reason": "should be refused",
+      "expires": "2027-01-01"
     }
   ]
 }
