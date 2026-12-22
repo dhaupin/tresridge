@@ -134,7 +134,7 @@ A refusal is about the *call*, not the tree: it carries exit `2` and prints no v
 | `declaration-unparseable` | 2 | the declaration is not JSON, or not the shape it claims. |
 | `declaration-invalid` | 1 | the declaration parses but disagrees with itself: a family with no key, an edge with no target, a duplicate. The defects ride under `declarationErrors[]`, not `violations[]`, so a shape defect is never dressed as a record finding. |
 | `rules-not-found` | 2 | `--rules` names a module that does not exist. |
-| `rules-invalid` | 2 | the module throws while loading, exports no `rules` array, or arms a rule whose code is not in the vocabulary. |
+| `rules-invalid` | 2 | the module throws while loading, exports no `rules` array, arms a rule whose code is not in the vocabulary, or arms a rule that throws while running, returns something other than an array of findings, or returns a finding with no code. |
 | `reader-not-found` | 2 | `--reader` names a module that does not exist. |
 | `reader-invalid` | 2 | the module throws while loading, has no `walk`/`parse`, returns a relative path, or throws while walking or parsing. |
 | `packs-not-found` | 2 | `--packs` names nothing on disk. |
@@ -149,7 +149,7 @@ rather than refused, because the answer is in the data (`packs.loaded`,
 `packs.skipped`, `packs.notPacks`) and the tree itself may be clean. A pack that
 loads and arms no check is the opposite case, and that one is `pack-empty`.
 
-Two of those exist because a green run is worse than a refusal. `rules-invalid` covers a module that exports nothing the lint can arm: a misspelled export used to arm zero rules and let the run continue at exit `0`, which the host reads as "my rules ran". `reader-invalid` covers a host reader that throws: it used to be `internal-error`, which sends the reader to file a bug against this tool instead of the module they wrote.
+Two of those exist because a green run is worse than a refusal. `rules-invalid` covers a module that exports nothing the lint can arm: a misspelled export used to arm zero rules and let the run continue at exit `0`, which the host reads as "my rules ran". `reader-invalid` covers a host reader that throws: it used to be `internal-error`, which sends the reader to file a bug against this tool instead of the module they wrote. A host or pack RULE gets the same treatment: a rule that throws, returns a string, or hands back a finding with no code is `rules-invalid` naming the pack and the rule, not `internal-error: found.map is not a function` and not a `FAIL` line printed `undefined`.
 
 ## The adoption on-ramp: `graph`
 

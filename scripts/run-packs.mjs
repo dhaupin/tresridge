@@ -142,7 +142,16 @@ for (const pack of loaded.packs) {
     }
     continue;
   }
-  const result = lint(tree, decl, { vocabulary: vocab, extraRules: checks.map((c) => ({ ...c, pack: pack.name })) });
+  let result;
+  try {
+    result = lint(tree, decl, { vocabulary: vocab, extraRules: checks.map((c) => ({ ...c, pack: pack.name })) });
+  } catch (err) {
+    // A pack rule that throws is the pack's bug. The lint names it (`rules-invalid`,
+    // with the pack and the rule), and this lane has to print that name instead of
+    // letting a stack trace be the verdict.
+    console.error(`${PKG}: ${err.code || 'internal-error'}: ${err.message}`);
+    process.exit(2);
+  }
   for (const c of checks) {
     const mine = result.violations.filter((v) => v.pack === pack.name && v.code === c.code);
     const warned = result.warnings.filter((w) => w.pack === pack.name && w.code === c.code);

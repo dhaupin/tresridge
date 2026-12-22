@@ -497,3 +497,15 @@ PR #107 merged to `staging`, promoted to `main` (7341bc1). `npm test` 10/10, `bu
 - Now: `*` inside one path segment, `?` one character, `**` across segments. The direction is safe - a row that was too broad becomes narrower, so a tree leaning on it reports violations (loud) instead of excusing them.
 - Three matrix rows (`baseline-glob-segment`, `baseline-glob-star-same-segment`, `baseline-glob-double-star`, 37 honest) and two CLI checks (293 honest). Mutation-checked: with `src/rules.mjs` reverted, the segment row and the star check fail.
 - SPEC section 9 and `docs/refusals.md` state the rule; the old text only promised "`*`/`?` globs".
+
+## Session: the rules the lint ran but never validated
+
+- The loader refuses a module that exports nothing armable ("a misspelled export used to arm zero rules and let the run continue at exit 0, which the host reads as 'my rules ran'"). The RUN path had the same shape of hole, one layer down:
+  - a rule that throws -> `internal-error: kaboom` (exit 2), which reads as this tool's bug;
+  - `return 'not an array'` -> `internal-error: found.map is not a function`;
+  - `return [null]` -> `internal-error: Cannot read properties of null (reading 'pack')`;
+  - `return [{}]` -> `FAIL  undefined  undefined  undefined`, a violation with no code, no record, no detail - a green-ish line nobody can act on.
+- All four are `rules-invalid` now, naming the pack and the rule (`pack boom: rule "boom/x" threw while running: kaboom`). `undefined`/`null` is "found nothing" and stays a clean run. The check is applied to HOST rules only: a core rule returning garbage is this tool's bug and should still read as one.
+- `scripts/run-packs.mjs` prints the name instead of a stack trace (exit 2, the same code the CLI uses).
+- 18 checks in `test/packs.mjs` (88 honest): each malformed shape is refused as `rules-invalid`, names the pack and rule, matches its shape, and never reads as `internal-error`; a quiet rule is a clean run; the campaign lane names it too. Mutation-checked: with `src/rules.mjs` reverted, 15 fail.
+- `docs/cli.md` `rules-invalid` row and the paragraph beside it state the contract.
