@@ -490,3 +490,10 @@ PR #107 merged to `staging`, promoted to `main` (7341bc1). `npm test` 10/10, `bu
 - Found while probing that: `checksOf` read `module.checks ?? module.rules` AFTER the loader preferred the default export, so `export const checks = [...]; export default checks;` - the most natural way to write a pack - read as zero checks. Campaign mode refused it as "entry exposes no checks[]" (a wrong verdict, not a silent pass); fixture mode censused zero in silence. The array IS the list now, and a default object without checks falls back to the named export.
 - Six checks in `test/packs.mjs` (76 honest): warning rule → warning, violation rule → violation, finding override still wins, a host rule reusing a core code cannot soften it, both export shapes read. Mutation-checked: with `src/rules.mjs` and `src/packs.mjs` reverted, three fail.
 - `npm run check:tool` green.
+
+## Session: the star that reached into a subtree
+
+- `globMatch` compiled `*` to `.*`, so `record: "npcs/*.tres"` excused `npcs/deep/npc_deep.tres` too. Nothing in the output said which records a row excused, so a host reading its declaration saw a narrow row and got a subtree-wide suppression. Section 9's whole claim is that a baseline names what it excuses.
+- Now: `*` inside one path segment, `?` one character, `**` across segments. The direction is safe - a row that was too broad becomes narrower, so a tree leaning on it reports violations (loud) instead of excusing them.
+- Three matrix rows (`baseline-glob-segment`, `baseline-glob-star-same-segment`, `baseline-glob-double-star`, 37 honest) and two CLI checks (293 honest). Mutation-checked: with `src/rules.mjs` reverted, the segment row and the star check fail.
+- SPEC section 9 and `docs/refusals.md` state the rule; the old text only promised "`*`/`?` globs".

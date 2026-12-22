@@ -30,6 +30,12 @@ That also left the pack campaign's warning branch dead - `warned.length ? 'PASSE
 
 `checksOf` looked only at `module.checks`/`module.rules` after the loader preferred the default export, so a pack that wrote `export const checks = [...]; export default checks;` was refused as "entry exposes no checks[]" - and in fixture mode censused zero in silence. A bare-array default is the list now, and a default object without checks falls back to the named export.
 
+### Changed: a glob star no longer crosses a path segment
+
+`record` and `field` matchers accept globs, and `*` was compiled to `.*`. A row written `record: "npcs/*.tres"` - which every reader takes as "the files in npcs/" - therefore also excused `npcs/deep/npc_deep.tres`: a narrow row silently widened into a subtree, with nothing in the output saying so.
+
+`*` matches inside one path segment now, `?` matches one character, and `**` is how a row says "anywhere under here". The change makes a too-broad row NARROWER, so a tree that leaned on it reports violations instead of excusing them - loud, never silent. Update a row to `npcs/**` to keep the old reach.
+
 ### Fixed: a path the lint dropped, and a count that read as nothing to see
 
 `lint-packs` read its directory from `argv[1]` only, so `lint-packs --deep packs` dropped the path and judged the package's own packs - a green verdict about a directory nobody named. The path is now the one positional anywhere after the command, and two of them are a usage error rather than one silently winning.

@@ -54,7 +54,7 @@ The rules that keep a baseline from becoming a suppression:
 
 - The `code` must be in the vocabulary, or the baseline is itself refused as `unknown-rule`.
 - The `reason` must be non-empty.
-- `record` and `field` are optional matchers and accept `*` and `?` globs.
+- `record` and `field` are optional matchers and accept globs: `*` inside one path segment, `?` one character, `**` across segments. `loot_tables/*.tres` does not reach into `loot_tables/bosses/`.
 - A key the matcher does not read is refused, so a typo cannot silently widen a narrow row into a catch-all.
 - `expires` is the teeth: past it, the refusal returns and the lint reports `baseline-expired`. A row with no `expires` is refused unless its `reason` carries a `MIGRATION-NOTE` - a mitigation with no clock is a permanent hole.
 - `expires` must be a date the tool can read. `"2026-13-01"` and `"next tuesday"` are refused rather than treated as "no clock": an unreadable clock never runs out.

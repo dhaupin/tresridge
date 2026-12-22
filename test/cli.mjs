@@ -984,6 +984,32 @@ try {
         check('the expired twin is reported', /baseline-expired/.test(twins.out), twins.out.trim());
         check('the unmatched twin is reported too', /baseline-unmatched/.test(twins.out), twins.out.trim());
       }
+      // A `*` in a record glob stayed inside one path segment... it did not: it was
+      // `.*`, so `npcs/*.tres` - a row every reader takes as "the files in npcs/" -
+      // also excused npcs/deep/npc_deep.tres. A narrow row widening into a subtree
+      // is the suppression section 9 exists to forbid.
+      {
+        const nested = {
+          ...CLEAN,
+          'relations.json': JSON.stringify({
+            ...JSON.parse(DECL),
+            baselines: [{ code: 'dangling-ref', record: 'npcs/*.tres', reason: 'top dir only', expires: '2030-01-01' }],
+          }, null, 2),
+          'npcs/npc_smith.tres': 'script_class="NpcData"\nid = "npc_smith"\nhome_zone_id = "zn_missing"\n',
+          'npcs/deep/npc_deep.tres': 'script_class="NpcData"\nid = "npc_deep"\nhome_zone_id = "zn_missing"\n',
+        };
+        const scoped = cli(['lint', make(nested)]);
+        expectCode('a star glob does not reach into a subdirectory', scoped, 1);
+        check('the nested record is the one that refuses', /npc_deep\.tres/.test(scoped.out) && !/npc_smith\.tres.*dangling/.test(scoped.out), scoped.out.trim().split('\n').slice(0, 3).join(' | '));
+        const doubled = cli(['lint', make({
+          ...nested,
+          'relations.json': JSON.stringify({
+            ...JSON.parse(DECL),
+            baselines: [{ code: 'dangling-ref', record: 'npcs/**', reason: 'the subtree', expires: '2030-01-01' }],
+          }, null, 2),
+        })]);
+        expectCode('a double star reaches the whole subtree', doubled, 0);
+      }
       // These two threw `Cannot read properties of null` - an exit-2 stack trace where
       // a named declaration refusal belongs.
       shape('an edge row that is null', { ...base, edges: [null] }, 1);
