@@ -257,6 +257,28 @@ try {
       p2c.violations.some((v) => v.code === 'armed-run' && /does not arm/.test(v.detail)), r2c.out);
     check('a failing row is not reported as armed', p2c.armed.length === 1 && p2c.armed[0].ok === false, r2c.out);
 
+    // A directory under the packs root that holds files but no `pack.json` is not
+    // a pack, so nothing in it is linted. `discoverPackTree` collected these and
+    // `lint-packs` threw the list away: a typo in the manifest name made a whole
+    // pack vanish from a run that said "1 pack(s) checked" and nothing else.
+    const rootU = tmp();
+    makePack({
+      root: rootU, name: 'real',
+      entry: "export const checks = [{ id: 'real/x', code: 'undeclared-family', severity: 'violation', scope: 'tree', run() { return []; } }];\n",
+    });
+    mkdirSync(join(rootU, 'public', 'typo', 'test'), { recursive: true });
+    writeFileSync(join(rootU, 'public', 'typo', 'test', 'run.mjs'), 'console.log("armed")\n');
+    writeFileSync(join(rootU, 'public', 'typo', 'README.md'), 'a pack with no manifest\n');
+    const rU = cli(['lint-packs', join(rootU, 'public'), '--json']);
+    const pU = JSON.parse(rU.out);
+    check('a directory with files but no pack.json is named, not dropped',
+      (pU.warnings || []).some((w) => w.code === 'unpackaged' && /typo\/test/.test(w.pack)), rU.out);
+    check('the unpackaged warning says what it holds and that nothing was linted',
+      (pU.warnings || []).some((w) => w.code === 'unpackaged' && /run\.mjs/.test(w.detail) && /nothing in it was linted/.test(w.detail)), rU.out);
+    check('the unpackaged count is in the JSON', pU.packsSkipped === 1, String(pU.packsSkipped));
+    check('a README alone is not a pack claim', !(pU.warnings || []).some((w) => w.pack === 'typo'), rU.out);
+    check('the real pack still passes beside it', pU.packsChecked === 1 && rU.code === 0, rU.out);
+
     // A row that floods stdout: the verdict is the exit code, and the host's
     // own output stays bounded. A row that prints more than the buffer is
     // refused for that reason, not with spawnSync's ENOBUFS sentence.

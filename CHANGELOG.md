@@ -14,6 +14,12 @@ Nothing in the CLI read `argv[2]`, so an extra path was dropped without a word: 
 
 The summary counted packs that *loaded*, so a root whose only pack had a broken manifest printed `0 pack(s) checked` beside its `FAIL`. It now says `0 of 1 pack(s) checked`, and `--json` carries `packsFound` beside `packsChecked` for the same reason.
 
+### Fixed: a directory with no manifest vanished from a green lint
+
+`discoverPackTree` collects the directories under a packs root that lead to no pack, and `lint-packs` threw that list away. Rename `pack.json` by accident and the pack disappeared from the run: the summary said `1 pack(s) checked`, `packsFound` said 1, and nothing named the directory that had just stopped being judged. The same silent drop the tree lint refuses with `not-a-tree-root`.
+
+Those directories are `unpackaged` warnings now, naming the path and what it holds (`packs/typo/test: holds run.mjs but no pack.json - not a pack, so nothing in it was linted`). A README on its own is not a pack claim and stays quiet. The human summary adds `, N dir(s) hold no pack.json` and `--json` carries `packsSkipped` beside `packsFound`.
+
 ### Fixed: a staging push cancelled the main docs deploy
 
 `docs-deploy.yml` used one `pages` concurrency group for every ref, and GitHub keeps only one pending run per group: pushing main and then staging - the normal promotion, and what `Sync staging to main` does by itself - cancelled main's run, the only ref whose deploy job publishes. The site kept serving the previous commit while staging reported green. The group is per ref now.

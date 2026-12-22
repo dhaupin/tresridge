@@ -64,6 +64,8 @@ A directory carrying `pack.json` is one pack. Any other directory is a packs roo
 
 `lint-packs` is the gate for the pack itself: it checks the manifest grammar, the entry contract, and that every code the pack names is one it declares. A pack that passes here can still be refused by a tree that does not provide its `requires` token - that is a skip by name, not a failure.
 
+A directory under the packs root that holds files but no `pack.json` is `unpackaged`, a warning that names the directory and what it holds. The loader's own walk already collected those directories and the lint threw the list away, so renaming `pack.json` by accident removed a whole pack from a run that printed `1 pack(s) checked` and nothing else - the same silent drop the tree lint refuses with `not-a-tree-root`. A README on its own is not a pack claim and says nothing; the summary carries the count (`2 of 2 pack(s) checked, 1 dir(s) hold no pack.json`) and `--json` carries `packsSkipped` beside `packsFound`.
+
 `--deep` is where a pack's `armedCoverage` stops being prose. packstruct confirms the declared row ships inside the pack and never runs it - *runs are the host's business* - so the host runs it: `node <row>`, exit 0 or a refusal. Two shapes that used to pass are refused now, and both were live in this repo before the walk that found them:
 
 - a row that ships but **points out of the pack** (`test/run.mjs -> /etc/hostname`), which the lexical test accepted because the path is relative, has no `..`, and exists. Containment is resolved now, not read;

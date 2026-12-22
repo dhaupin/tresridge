@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // tresridge CLI. Exit contract: 0 clean, 1 violations, 2 usage (SPEC section 8).
 
-import { readFileSync, writeFileSync, existsSync, statSync, lstatSync } from 'node:fs';
-import { resolve, isAbsolute, join, dirname, sep } from 'node:path';
+import { readFileSync, writeFileSync, existsSync, statSync, lstatSync, readdirSync } from 'node:fs';
+import { resolve, isAbsolute, join, dirname, sep, relative } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { readTree, rootProblem, readerProblem } from '../src/tres.mjs';
 import { jsonReader } from '../src/json-reader.mjs';
@@ -10,7 +10,7 @@ import { lint, validateDeclaration, SCHEMA_VERSION } from '../src/lint.mjs';
 import { inferFrom, diffDeclaration } from '../src/graph.mjs';
 import { VOCABULARY } from '../src/vocabulary.mjs';
 import { RULES } from '../src/rules.mjs';
-import { collectPacks, checksOf, vocabularyOf, discoverPackDirs, loadPackDir, censusIds, armedCoverageProblem, runArmedRow } from '../src/packs.mjs';
+import { collectPacks, checksOf, vocabularyOf, discoverPackTree, loadPackDir, censusIds, armedCoverageProblem, runArmedRow } from '../src/packs.mjs';
 
 const USAGE = `tresridge - the .tres relation standard
 
@@ -253,8 +253,18 @@ if (cmd === 'lint-packs') {
   const armedRuns = [];
   let checked = 0;
   const seen = new Map();
-  const dirs = existsSync(join(dir, 'pack.json')) ? [dir] : discoverPackDirs(dir);
+  // A directory that holds files but no `pack.json` is not a pack, so nothing in
+  // it is linted - and a typo in the manifest name made a whole pack vanish from a
+  // green run. `discoverPackTree` already collects those; the list was discarded.
+  const selfIsPack = existsSync(join(dir, 'pack.json'));
+  const { dirs, empty } = selfIsPack ? { dirs: [dir], empty: [] } : discoverPackTree(dir);
   const found = dirs.length;
+  const unpackaged = [];
+  for (const e of empty) {
+    let holds;
+    try { holds = readdirSync(e, { withFileTypes: true }).filter((x) => x.isFile() && !/^readme(\..*)?$/i.test(x.name)); } catch { continue; }
+    if (holds.length) unpackaged.push({ dir: relative(dir, e).split(sep).join('/') || '.', files: holds.map((x) => x.name).sort() });
+  }
   for (const d of dirs) {
     const name = d.split('/').pop();
     let pack;
@@ -348,14 +358,18 @@ if (cmd === 'lint-packs') {
       if (dupes.length) violations.push({ pack: pack.name, code: 'id-duplicate', detail: `duplicate check ids: ${[...new Set(dupes)].join(', ')}` });
     }
   }
+  for (const u of unpackaged) {
+    warnings.push({ pack: u.dir, code: 'unpackaged', detail: `holds ${u.files.length === 1 ? u.files[0] : `${u.files.length} files (${u.files.slice(0, 3).join(', ')}${u.files.length > 3 ? ', ...' : ''})`} but no pack.json - not a pack, so nothing in it was linted` });
+  }
   if (has('--json')) {
-    console.log(JSON.stringify({ schemaVersion: 1, packsChecked: checked, packsFound: found, deep, violations, warnings, armed: armedRuns }, null, 2));
+    console.log(JSON.stringify({ schemaVersion: 1, packsChecked: checked, packsFound: found, packsSkipped: unpackaged.length, deep, violations, warnings, armed: armedRuns }, null, 2));
   } else {
     // `checked` counts packs that loaded, so a root whose only pack has a broken
     // manifest printed "0 pack(s) checked" beside its violation - a count that
     // reads as "nothing to see" next to a FAIL.
     const counted = checked === found ? `${checked} pack(s) checked` : `${checked} of ${found} pack(s) checked`;
-    console.log(`tresridge lint-packs${deep ? ' --deep' : ''}: ${counted} in ${dirArg}`);
+    const skipped = unpackaged.length ? `, ${unpackaged.length} dir(s) hold no pack.json` : '';
+    console.log(`tresridge lint-packs${deep ? ' --deep' : ''}: ${counted}${skipped} in ${dirArg}`);
     for (const a of armedRuns) {
       const verdict = a.status === null ? 'did not exit' : `exit ${a.status}`;
       const said = a.stdout.length ? `: ${a.stdout[a.stdout.length - 1]}` : ' - the row printed nothing';

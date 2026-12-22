@@ -455,3 +455,9 @@ PR #107 merged to `staging`, promoted to `main` (7341bc1). `npm test` 10/10, `bu
 - `docs-deploy.yml` carried `concurrency: group: "pages"` for every ref. GitHub holds ONE pending run per group, so a staging push landing while main's run waits cancels main's run - and the deploy job is main-gated, so nothing published while every check stayed green.
 - Group is `pages-${{ github.ref }}` now. Main's own runs still serialize; a staging build can no longer cancel a main deploy.
 - The same line is in coreforge's template (`templates/site/.github/workflows/docs-deploy.yml`, 1.10.3), so the fleet carries it. Fixed here and recorded for the next shell cut.
+
+## Session: the pack that stopped being judged
+
+- `discoverPackTree` already returns `{dirs, empty}`, and `lint-packs` called `discoverPackDirs` - which returns `.dirs` and drops the rest. Rename `pack.json` by accident and the pack left the run: `1 pack(s) checked`, `packsFound: 1`, green, and nothing named the directory. Same class as the tree lint's `not-a-tree-root`; the pack layer had no equivalent.
+- `lint-packs` reads the whole tree now and warns `unpackaged` for each directory that holds files but no manifest, naming the path and what it holds. A README alone is not a pack claim. The summary adds `, N dir(s) hold no pack.json`; `--json` carries `packsSkipped`.
+- Five checks in `test/packs.mjs` (70 honest). Mutation-checked: `if (false)` on the collection turns three red; restored, green.
