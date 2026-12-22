@@ -183,6 +183,42 @@ try {
     expectCode('id-less records keyed by path stay legal', cli(['lint', d]), 0);
   }
 
+  {
+    // A UTF-8 BOM is an encoding artefact, not a defect: CRLF was already tolerated
+    // while a BOM made the first line unreadable, so the id line vanished and the
+    // record was reported `unparseable-record` over bytes that parse fine.
+    const decl = JSON.stringify({
+      schemaVersion: 1,
+      families: [{ key: 'zones' }],
+      edges: [{ family: 'zones', field: 'parent_id', target: 'zones', kind: 'ref' }],
+    });
+    const d = make({
+      'relations.json': decl,
+      'zones/zn_a.tres': '\uFEFFid = "zn_a"\n',
+    });
+    expectCode('a BOM before the id line is encoding, not a defect', cli(['lint', d]), 0);
+    // ...and stripping it must not stop the judgment: a BOM'd record with a real
+    // dangling ref still refuses, and the refusal names the record.
+    const bad = make({
+      'relations.json': decl,
+      'zones/zn_a.tres': '\uFEFFid = "zn_a"\nparent_id = "zn_gone"\n',
+    });
+    const r = cli(['lint', bad]);
+    expectCode('a BOM does not excuse a dangling ref', r, 1);
+    check('the BOM\'d refusal names the record and the code',
+      /dangling-ref/.test(r.out) && /zn_a\.tres/.test(r.out), r.out.trim().split('\n').slice(0, 2).join(' | '));
+  }
+
+  {
+    // The JSON reader had the same hole from the other side: JSON.parse rejects a
+    // BOM, so a BOM'd record came back `unparseable` while its bytes were valid.
+    const d = make({
+      'relations.json': JSON.stringify({ schemaVersion: 1, families: [{ key: 'zones' }], edges: [] }),
+      'zones/zn_a.json': '\uFEFF{"id":"zn_a"}',
+    });
+    expectCode('a BOM\'d JSON record is read, not refused', cli(['lint', d, '--reader', 'json']), 0);
+  }
+
   // -------------------------------------------------------------------------
   // 3. VIRTUAL
   // -------------------------------------------------------------------------

@@ -12,6 +12,12 @@ SPEC section 9 calls `expires` "the teeth" and lets a host omit it only when the
 
 Both shapes are refused now (`unknown-rule`): a clockless row must carry `MIGRATION-NOTE` in its `reason`, and an `expires` must be a date the tool can read. The expired/unmatched bookkeeping also compared reason strings, so two rows sharing a reason hid the unmatched one behind the expired one's note; rows are tracked by identity now.
 
+### Fixed: a UTF-8 BOM is encoding, not an unparseable record
+
+CRLF was already tolerated; a BOM was not. The marker made the first line unreadable, so the id line vanished and a perfectly good record was reported `unparseable-record` - "no [resource] section and no field lines". The JSON reader had the same hole from the other side: `JSON.parse` rejects a BOM, so a BOM'd record came back `unparseable` while its bytes were valid.
+
+Both readers strip one leading `U+FEFF` now. The strip only removes the marker: a BOM'd record with a real dangling ref still refuses, and names the record.
+
 ### Fixed: a path the lint dropped, and a count that read as nothing to see
 
 `lint-packs` read its directory from `argv[1]` only, so `lint-packs --deep packs` dropped the path and judged the package's own packs - a green verdict about a directory nobody named. The path is now the one positional anywhere after the command, and two of them are a usage error rather than one silently winning.
