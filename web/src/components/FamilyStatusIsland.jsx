@@ -12,26 +12,8 @@
  * default PASS. One bad sibling degrades only its own row.
  */
 import { useEffect, useState } from 'react'
-import FAMILY_STATUS_ORIGINS from '../familyStatus.js'
+import FAMILY_STATUS_ORIGINS, { memberProblem, legLines, packLine, okOf } from '../familyStatus.js'
 
-
-function legSummary(legs) {
-  // One line per leg, built from the file's own numbers - the island never
-  // derives a count of its own.
-  return legs.map((l) => `${l.leg} ${l.cases} ${l.verdict}`)
-}
-
-// A pack row carries its own verdict in the files that have one (family-status@1
-// grew `packs[].verdict` after a pack with a broken vocabulary was served as a
-// green row). Older members do not, and are shown as they are - unjudged, not
-// passed: a missing verdict is not a PASS.
-function packSummary(packs) {
-  const checks = packs.reduce((n, p) => n + (p.cases || 0), 0)
-  const judged = packs.filter((p) => p.verdict === 'PASS' || p.verdict === 'RED')
-  if (!judged.length) return `${packs.length} (${checks} checks)`
-  const red = judged.filter((p) => p.verdict === 'RED')
-  return `${packs.length} (${checks} checks) \u00b7 ${judged.length - red.length}/${judged.length} ${red.length ? `RED: ${red.map((p) => p.name).join(', ')}` : 'PASS'}`
-}
 
 export default function FamilyStatusIsland() {
   const [state, setState] = useState({ status: 'loading' })
@@ -46,9 +28,8 @@ export default function FamilyStatusIsland() {
             const res = await fetch(`${origin}/status.json`, { signal: ctrl.signal })
             if (!res.ok) throw new Error(`HTTP ${res.status}`)
             const data = await res.json()
-            if (data.schema !== 1 || data.contract !== 'family-status@1') {
-              throw new Error(`unsupported dialect${data && data.contract ? ` (${data.contract})` : ''}`)
-            }
+            const problem = memberProblem(data)
+            if (problem) throw new Error(problem)
             return { name, page: data.site || `${origin}/status`, ok: true, data }
           } catch (err) {
             if (ctrl.signal.aborted) return null
@@ -85,6 +66,7 @@ export default function FamilyStatusIsland() {
               <th>repo</th>
               <th>legs (cases, verdict)</th>
               <th>packs (checks)</th>
+              <th>ok</th>
               <th>as of</th>
               <th>page</th>
             </tr>
@@ -96,7 +78,7 @@ export default function FamilyStatusIsland() {
                 {row.ok ? (
                   <>
                     <td>
-                      {legSummary(row.data.legs).map((line, i) => (
+                      {legLines(row.data.legs).map((line, i) => (
                         <span key={i}>
                           <code>{line}</code>
                           {i < row.data.legs.length - 1 && ' \u00b7 '}
@@ -107,13 +89,20 @@ export default function FamilyStatusIsland() {
                       {row.data.packs.length === 0 ? (
                         <em>none declared</em>
                       ) : (
-                        <span>{packSummary(row.data.packs)}</span>
+                        <span>{packLine(row.data.packs)}</span>
+                      )}
+                    </td>
+                    <td>
+                      {okOf(row.data) === null ? (
+                        <em>not stated</em>
+                      ) : (
+                        <code>{okOf(row.data) ? 'true' : 'false'}</code>
                       )}
                     </td>
                     <td><code>{row.data.asOf || 'unknown'}</code></td>
                   </>
                 ) : (
-                  <td colSpan="3">
+                  <td colSpan="4">
                     <em>
                       not serving the dialect yet ({row.error}) - the row stays empty, never
                       guessed

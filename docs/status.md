@@ -37,6 +37,8 @@ The pack rows carry the pack gate's verdict, not just its shape. Each row is rea
 
 The file is generated, never hand-edited, and it is gitignored: a committed copy would drift the moment the fixture or the matrix changed. The emitter refuses rather than guesses - an unreadable matrix, an empty pack surface, or a missing vocabulary fails the build instead of serving a number nobody measured.
 
+The reading half is a contract too, and it is the half that breaks quietly. This site's status page fetches every sibling's file and renders each row from that file's own numbers, so the reader refuses a file it cannot read rather than throwing inside the render: a member serving the dialect without a `legs` or `packs` array is shown as not serving it, with the reason, and the other rows still render. A leg with no verdict reads `unjudged`, never `PASS`. And the file's own single `ok` gets a column of its own - `true`, `false`, or `not stated` when the member does not carry one - because a member can say `ok: false` while every leg and pack row it serves reads `PASS`, and a table that drops the boolean shows that member as green. Those functions live in `web/src/familyStatus.js` and the status battery drives them, so the reader's rules are tested rather than hoped for.
+
 That shape is the family's, not this repo's: `family-status@1` is the dialect every struct-family member serves at `/status.json`, so any member can read any other member's file with one schema. The status page on this site reads the family that way, live, and renders a member that is not serving the dialect yet as its own empty row rather than a default pass.
 
 ## Conformance is language-neutral

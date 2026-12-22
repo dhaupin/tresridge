@@ -14,6 +14,12 @@ Nothing in the CLI read `argv[2]`, so an extra path was dropped without a word: 
 
 The summary counted packs that *loaded*, so a root whose only pack had a broken manifest printed `0 pack(s) checked` beside its `FAIL`. It now says `0 of 1 pack(s) checked`, and `--json` carries `packsFound` beside `packsChecked` for the same reason.
 
+### Fixed: the family table dropped the one boolean that carries the verdict
+
+The status page read every sibling's `/status.json` and rendered the legs and the packs, and never showed the file's own `ok`. A member whose `ok` is false while every row it serves reads `PASS` - a leg it added outside the three, a check that failed after the file was composed - appeared in the family table as a green row. The reader's rules were prose in a comment and nothing tested them.
+
+`ok` has its own column now (`true`, `false`, or `not stated` when the member does not carry one), and the reader's rules moved into `web/src/familyStatus.js` where the status battery drives them: a member serving the dialect without a `legs` or `packs` array is shown as not serving it with the reason - it used to throw inside the render and take the whole table down, which is the opposite of "one bad sibling degrades only its own row" - a leg with no verdict reads `unjudged`, and a null entry in either list is named rather than thrown on. The battery reports its own count now (59 checks) instead of only the three leg verdicts.
+
 ### Fixed: a directory with no manifest vanished from a green lint
 
 `discoverPackTree` collects the directories under a packs root that lead to no pack, and `lint-packs` threw that list away. Rename `pack.json` by accident and the pack disappeared from the run: the summary said `1 pack(s) checked`, `packsFound` said 1, and nothing named the directory that had just stopped being judged. The same silent drop the tree lint refuses with `not-a-tree-root`.

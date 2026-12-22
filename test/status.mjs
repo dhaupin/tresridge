@@ -24,7 +24,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fails = [];
-const check = (label, cond, detail) => { if (!cond) fails.push(`${label}  <- ${detail}`); };
+let checks = 0;
+const check = (label, cond, detail) => { checks++; if (!cond) fails.push(`${label}  <- ${detail}`); };
 
 const { build, REPO_ROOT } = await import('../web/scripts/build-status.mjs');
 
@@ -52,6 +53,34 @@ check('pack carries a check count', status.packs[0].cases > 0, `cases=${status.p
   const leg = status.legs.find((l) => l.leg === 'fixture');
   check('fixture cases == CLI records', leg.cases === report.records, `leg=${leg.cases} cli=${report.records}`);
   check('fixture counts == CLI findings', leg.counts.violations === report.violations.length && leg.counts.warnings === report.warnings.length, `leg=${JSON.stringify(leg.counts)} cli=${report.violations.length}/${report.warnings.length}`);
+}
+
+// 3. The reader half: the functions the island renders with, driven over files
+// a sibling could actually serve. A malformed member used to throw inside the
+// render and take the whole table down; a missing verdict used to read as green.
+{
+  const { memberProblem, legLines, packLine, okOf } = await import('../web/src/familyStatus.js');
+  const good = { schema: 1, contract: 'family-status@1', legs: [{ leg: 'fixture', cases: 3, verdict: 'PASS' }], packs: [{ name: 'p', cases: 2, verdict: 'PASS' }], ok: true };
+  check('reader: a real member file has no problem', memberProblem(good) === null, String(memberProblem(good)));
+  check('reader: a file with no legs array is refused by name', /legs is not an array/.test(String(memberProblem({ schema: 1, contract: 'family-status@1', packs: [] }))), String(memberProblem({ schema: 1, contract: 'family-status@1', packs: [] })));
+  check('reader: a file with no packs array is refused by name', /packs is not an array/.test(String(memberProblem({ schema: 1, contract: 'family-status@1', legs: [] }))), 'not refused');
+  check('reader: another dialect is refused by name', /unsupported dialect \(family-status@2\)/.test(String(memberProblem({ schema: 2, contract: 'family-status@2' }))), String(memberProblem({ schema: 2, contract: 'family-status@2' })));
+
+  const unjudged = legLines([{ leg: 'fixture', cases: 3 }, { cases: 1 }, null]);
+  check('reader: a leg with no verdict is unjudged, never PASS', unjudged[0] === 'fixture 3 unjudged', unjudged[0]);
+  check('reader: a leg with no name is named as one', unjudged[1] === 'unnamed leg 1 unjudged', unjudged[1]);
+  check('reader: a null leg does not throw', unjudged[2] === 'unnamed leg ? unjudged', unjudged[2]);
+
+  check('reader: packs with no verdicts are counted, not passed', packLine([{ name: 'a', cases: 2 }, { name: 'b', cases: 3 }]) === '2 (5 checks)', packLine([{ name: 'a', cases: 2 }, { name: 'b', cases: 3 }]));
+  check('reader: a red pack is named in the line', /RED: b/.test(packLine([{ name: 'a', cases: 1, verdict: 'PASS' }, { name: 'b', cases: 1, verdict: 'RED' }])), packLine([{ name: 'a', cases: 1, verdict: 'PASS' }, { name: 'b', cases: 1, verdict: 'RED' }]));
+  check('reader: a null pack does not throw', packLine([null, { name: 'a', cases: 1, verdict: 'PASS' }]) === '2 (1 checks) \u00b7 1/1 PASS', packLine([null, { name: 'a', cases: 1, verdict: 'PASS' }]));
+
+  // The one that matters: a member whose own `ok` is false while every leg and
+  // pack reads PASS. Dropping the boolean showed that member as green.
+  const lying = { schema: 1, contract: 'family-status@1', legs: [{ leg: 'fixture', cases: 3, verdict: 'PASS' }], packs: [], ok: false };
+  check('reader: ok false is carried even when every row reads PASS', okOf(lying) === false, String(okOf(lying)));
+  check('reader: a file with no ok says so rather than guessing', okOf({ schema: 1, contract: 'family-status@1' }) === null, String(okOf({ schema: 1, contract: 'family-status@1' })));
+  check('reader: ok true is carried as true', okOf(good) === true, String(okOf(good)));
 }
 
 // A real root with the mandated inputs, one of them overridden.
@@ -171,4 +200,4 @@ if (fails.length) {
   for (const f of fails) console.error(`  FAIL ${f}`);
   process.exit(1);
 }
-console.log(`  status contract: 3 legs PASS, ${status.packs.length} pack, refusals bite`);
+console.log(`  status contract: 3 legs PASS, ${status.packs.length} pack, ${checks} check(s) honest, refusals bite`);

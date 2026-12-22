@@ -461,3 +461,9 @@ PR #107 merged to `staging`, promoted to `main` (7341bc1). `npm test` 10/10, `bu
 - `discoverPackTree` already returns `{dirs, empty}`, and `lint-packs` called `discoverPackDirs` - which returns `.dirs` and drops the rest. Rename `pack.json` by accident and the pack left the run: `1 pack(s) checked`, `packsFound: 1`, green, and nothing named the directory. Same class as the tree lint's `not-a-tree-root`; the pack layer had no equivalent.
 - `lint-packs` reads the whole tree now and warns `unpackaged` for each directory that holds files but no manifest, naming the path and what it holds. A README alone is not a pack claim. The summary adds `, N dir(s) hold no pack.json`; `--json` carries `packsSkipped`.
 - Five checks in `test/packs.mjs` (70 honest). Mutation-checked: `if (false)` on the collection turns three red; restored, green.
+
+## Session: the family table dropped the verdict
+
+- The status page fetches every sibling's `/status.json` and rendered `legs` and `packs` - and never the file's own `ok`. A member saying `ok: false` while every row it serves reads PASS showed as green. The docs say the boolean exists precisely so a consumer cannot be told a red row is green; the consumer was not reading it.
+- The reader's rules were a comment: a sibling serving the dialect without `legs` threw inside the render and took the whole table down, against the island's own "one bad sibling degrades only its own row". `memberProblem` names the missing array and the row goes to the not-serving cell; `legLines` reads a leg with no verdict as `unjudged`; `packLine` tolerates a null entry.
+- The functions live in `web/src/familyStatus.js` (no JSX) so `test/status.mjs` drives the same code the page renders with - 14 new checks, 59 in the file, and the battery now prints that count instead of only the leg verdicts. Mutation-checked: `okOf` returning `true` turns two red.
