@@ -1,0 +1,13 @@
+{
+  "id": "baseline-glob-double-star",
+  "base": false,
+  "add": {
+    "npcs/deep/npc_deep.tres": "script_class=\"NpcData\"\nid = \"npc_deep\"\nhome_zone_id = \"zn_missing\"\n"
+  },
+  "extraEdges": [],
+  "overrideEdges": [],
+  "expect": {
+    "codes": [],
+    "warnCodes": []
+  }
+}

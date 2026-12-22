@@ -761,11 +761,20 @@ function matches(b, f) {
   return true;
 }
 
-/** Glob match: `*` = any run, `?` = one char, everything else literal. */
+/**
+ * Glob match: `*` = any run inside ONE path segment, `**` = any run across
+ * segments, `?` = one character, everything else literal.
+ *
+ * `*` used to be `.*`, so `record: "npcs/*.tres"` - a row any reader takes as
+ * "the files in npcs/" - also excused `npcs/deep/npc_a.tres`, widening a narrow
+ * row into a subtree with nothing said. A baseline that widens silently is the
+ * one thing section 9 exists to forbid.
+ */
 function globMatch(pattern, value) {
   if (value === undefined || value === null) return false;
   const rx = new RegExp('^' + String(pattern).replace(/[.+^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
+    .replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*')
+    .replace(/\u0000/g, '.*').replace(/\?/g, '[^/]') + '$');
   return rx.test(String(value));
 }
 

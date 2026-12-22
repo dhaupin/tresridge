@@ -219,6 +219,30 @@ const cases = [
     expect: { codes: ['dangling-ref'], warnCodes: ['baseline-unmatched'] },
   },
   {
+    id: 'baseline-glob-segment',
+    // `*` stays inside ONE path segment. It used to be `.*`, so a row written as
+    // "the files in npcs/" also excused npcs/deep/npc_deep.tres - a narrow row
+    // widened into a subtree with nothing said.
+    baselines: [{ code: 'dangling-ref', record: 'npcs/*.tres', field: 'home_zone_id', reason: 'top dir only', expires: '2027-01-01' }],
+    add: { 'npcs/deep/npc_deep.tres': 'script_class="NpcData"\nid = "npc_deep"\nhome_zone_id = "zn_missing"\n' },
+    expect: { codes: ['dangling-ref'], warnCodes: ['baseline-unmatched'] },
+  },
+  {
+    id: 'baseline-glob-star-same-segment',
+    // ...and the same row still excuses the record it DOES name, so the segment
+    // rule is a narrowing, not a refusal to match.
+    baselines: [{ code: 'dangling-ref', record: 'npcs/*.tres', field: 'home_zone_id', reason: 'top dir only', expires: '2027-01-01' }],
+    add: { 'npcs/npc_smith.tres': 'script_class="NpcData"\nid = "npc_smith"\nhome_zone_id = "zn_missing"\n' },
+    expect: { codes: [], warnCodes: [] },
+  },
+  {
+    id: 'baseline-glob-double-star',
+    // `**` is how a row says "anywhere under here".
+    baselines: [{ code: 'dangling-ref', record: 'npcs/**', field: 'home_zone_id', reason: 'the whole subtree', expires: '2027-01-01' }],
+    add: { 'npcs/deep/npc_deep.tres': 'script_class="NpcData"\nid = "npc_deep"\nhome_zone_id = "zn_missing"\n' },
+    expect: { codes: [], warnCodes: [] },
+  },
+  {
     id: 'name-dir-mismatch',
     // a declared family that matches no directory in the tree
     families: [

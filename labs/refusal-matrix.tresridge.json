@@ -251,6 +251,37 @@
       "status": "agree"
     },
     {
+      "id": "baseline-glob-segment",
+      "observed": {
+        "violations": [
+          "dangling-ref"
+        ],
+        "warnings": [
+          "baseline-unmatched"
+        ],
+        "declErrors": []
+      },
+      "status": "agree"
+    },
+    {
+      "id": "baseline-glob-star-same-segment",
+      "observed": {
+        "violations": [],
+        "warnings": [],
+        "declErrors": []
+      },
+      "status": "agree"
+    },
+    {
+      "id": "baseline-glob-double-star",
+      "observed": {
+        "violations": [],
+        "warnings": [],
+        "declErrors": []
+      },
+      "status": "agree"
+    },
+    {
       "id": "name-dir-mismatch",
       "observed": {
         "violations": [
