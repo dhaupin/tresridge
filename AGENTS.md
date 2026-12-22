@@ -245,6 +245,25 @@ family membership: the rig is `coreforge`, the tool is ours.
   branch (`main`) and the update skips the one place it gets validated. Any future bot or
   generator that opens PRs needs the same line, or it is bypassing the flow by default.
 
+Three traps this workflow sets, each of which produced a wrong reading before it was
+named:
+
+- **A rebase onto main conflicts in `CHANGELOG.md` and `labs/TASKS.md` every time**, because
+  both are append-only and both sides added a section. Keeping both sides is the resolution;
+  dropping either loses a release note. Resolve by hand or with a keep-both rule, then run
+  the battery before continuing - a marker left behind is invisible to `check` because the
+  conflict text is legal prose.
+- **`test/cli.mjs` carries literal `<<<<<<< HEAD` fixtures** for the merge-conflict refusal.
+  A scripted "resolve every conflict marker" pass cannot tell those from a real one, so it
+  either eats the fixture or leaves the conflict. Only rewrite the marker block you can see
+  is a conflict (the ones with a `>>>>>>> <sha>` trailer at column 0), and assert the count
+  of `<<<<<<<` afterwards is exactly 1.
+- **A shallow, single-branch clone can lie about branch distance.** `remote.origin.fetch`
+  may track only the checked-out branch, so `git log origin/main..origin/staging` reads a
+  stale `origin/main` and reports commits that are already merged. `gh api
+  repos/OWNER/REPO/compare/main...staging` is the authority; `git fetch --force
+  origin '+refs/heads/main:refs/remotes/origin/main'` fixes the local view.
+
 ## Family (joined)
 
 - The roster is read, not restated: **railyard** holds `packs/public/family/members/tresridge.json`
