@@ -8,6 +8,16 @@ All notable changes to this project are documented here. The format is based on
 
 The wall walk: every CLI surface exercised as a program, and the four places where a run could come back clean without having judged what it was asked to judge.
 
+### Content: why, what and how are one file with two surfaces
+
+The landing pages carried a second copy of the prose the docs lane already had, so a claim had to change in two places or in neither. `web/src/shared/{why,what,how}.md` is the only copy now: the pages render it and `coreforge sync` projects it into `docs/`. The seeded shell boilerplate ("Why a shell") never reached a commit - the original prose moved into the shared files instead.
+
+New page: `/how` - *How a tree gets checked*, the five steps from reading the tree to excusing a refusal on the record, with the exit-code table a pipeline branches on. It is in the nav, the sitemap, and the docs nav.
+
+### Fixed: a markdown table rendered as pipes on the landing
+
+`web/src/components/markdown.js` had no table support, so any shared content with a table (the field list, the exit-code table) shipped as raw `| a | b |` text. The renderer carries the table subset now - a row with pipes over a separator row of dashes - and emits the same `<table>` kramdown renders in the docs lane.
+
 ### Fixed: a link above the draft is still a link
 
 `graph --out` refused a symlink at the file itself, and wrote straight through one at any directory above it: `--out outdir/g.json` with `outdir -> /tmp/x` created `/tmp/x/g.json` and reported the draft written. Every component of the path is walked now and the first link is named. A `--out` whose directory does not exist says so (`... is not a directory - a draft is written into a directory that exists`) instead of printing a raw `ENOENT` from inside `open`.
