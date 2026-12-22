@@ -30,7 +30,7 @@
  * --write: regenerate the generated blocks. Default: check only (exit 1 on drift).
  */
 
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readTree } from '../src/tres.mjs';
@@ -153,6 +153,43 @@ for (const rel of targets) {
     const want = WORDS[vocab.codes.length] ?? String(vocab.codes.length);
     if (!said) problems.push(`${rel} frontmatter description counts no number of codes; it must say "${want}"`);
     else if (said.toLowerCase() !== want) problems.push(`${rel} frontmatter description says "${said}" and spec/refusals.json carries ${vocab.codes.length}`);
+  }
+}
+
+// A docs table that names refusals is a second copy of the vocabulary. docs/recipes.md
+// carries one ("The four refusals you meet first"), and an invented code there sent a
+// reader looking for a refusal this tool cannot emit while every gate stayed green:
+// the generated page in docs/refusals.md was checked, the hand-kept table beside it
+// was not. Every table whose first column is "Refusal" or "Code" is checked against
+// spec/refusals.json, and a heading above it that counts the rows in words must agree
+// with the rows.
+{
+  const vocab = JSON.parse(readFileSync(join(ROOT, 'spec', 'refusals.json'), 'utf8'));
+  const codes = new Set(vocab.codes.map((c) => c.code));
+  const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+    'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+  for (const name of readdirSync(join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).sort()) {
+    const rel = `docs/${name}`;
+    const lines = readFileSync(join(ROOT, rel), 'utf8').split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      if (!/^\|\s*(Refusal|Code)\s*\|/.test(lines[i])) continue;
+      const rows = [];
+      for (let j = i + 2; j < lines.length && lines[j].startsWith('|'); j++) rows.push(lines[j]);
+      const named = rows.map((r) => /^\|\s*`([a-z][a-z-]+)`/.exec(r)?.[1]).filter(Boolean);
+      for (const code of named) {
+        if (!codes.has(code)) problems.push(`${rel} names \`${code}\` in a refusal table, and spec/refusals.json does not carry it`);
+      }
+      for (let k = i - 1; k >= 0 && k >= i - 5; k--) {
+        const m = /^#+\s+(.*refusal.*)$/i.exec(lines[k]);
+        if (!m) continue;
+        const said = WORDS.find((w) => new RegExp(`\\b${w}\\b`, 'i').test(m[1]));
+        const want = WORDS[rows.length] ?? String(rows.length);
+        if (said && said.toLowerCase() !== want) {
+          problems.push(`${rel} heading says "${said}" and its table has ${rows.length} row(s): "${m[1].trim()}"`);
+        }
+        break;
+      }
+    }
   }
 }
 
