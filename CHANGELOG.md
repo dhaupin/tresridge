@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: a mistyped verb was diagnosed as a tree problem
+
+`unknown-command` is the documented code for "the first argument is not one of the verbs", and it was reachable only when the typo happened to carry a valid tree root: `frobnicate` alone said `frobnicate needs a tree path` (`usage`), `frobnicate nowhere` said `tree-not-found`, and `frobnicate <a directory above the root>` said `not-a-tree-root`. A host branching on `unknown-command`, as the refusals table tells it to, missed every spelling but one.
+
+The verb is judged before anything reads a path now, against the same `COMMAND_FLAGS` table that already listed them, so all six spellings answer `unknown-command` with exit 2. The fall-through branch that used to own the code is gone - one refusal, one place. `test/cli.mjs` pins each spelling and fails five checks against the old binary.
+
 ### Fixed: the landing asked for a font the shell never copied in
 
 coreforge 1.10.4 ships Inter Variable and declares `@font-face` at `/fonts/inter-var-latin.woff2` in `web/src/styles.css`, but `web/public/` is a site-owned prefix, so `update` writes the face into `docs/assets/fonts/` and leaves the landing's tree without it. Every browser fell back to DejaVu without a word - the exact defect 1.10.4 exists to fix, one directory over.
