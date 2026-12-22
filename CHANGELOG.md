@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added: a hand-kept refusal table is gated like the generated one
+
+`docs/recipes.md` opens a section with "The four refusals you meet first" and lists them in a table. That table was a second copy of the vocabulary with no judge: a code the tool cannot emit sat in it, and the row count could disagree with the heading, while every gate stayed green - the generated page in `docs/refusals.md` was checked, the hand-kept table beside it was not. `scripts/check-docs.mjs` now reads every docs table whose first column is `Refusal` or `Code`, refuses a name that `spec/refusals.json` does not carry, and refuses a heading that counts its rows in words and gets the number wrong.
+
 ### Added: the docs' counts are gates
 
 Two numbers the docs publish by hand are now compared with the code that decides them. `docs/refusals.md` said "Fifteen named codes" in its frontmatter while the generated table below it came from `spec/refusals.json` - a sixteenth code would regenerate the table and leave the sentence saying fifteen, which is the drift that page exists to refuse. `docs/cli.md` said "ships five verbs" and named them in a table, with nothing comparing either to the dispatch in `bin/cli.mjs`. `scripts/check-docs.mjs` now refuses a frontmatter count that disagrees with the vocabulary, and the battery compares the verbs `bin/cli.mjs` dispatches with the docs that must name them and count them.

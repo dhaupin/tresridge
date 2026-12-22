@@ -566,3 +566,9 @@ backstruct was probed for the same shape and did not reproduce it: its stdout is
 
 `scripts/check-docs.mjs` now reads the frontmatter count and compares it with the vocabulary (both directions: a wrong number and a missing one are refused). The battery derives the verb list from `cmd === '<verb>'` in the CLI and requires every verb to appear in `docs/cli.md` and the sentence's count to match. Both were proven by mutation: "Fourteen" fails, "four" fails, a verb with no mention fails.
 
+### The hand-kept refusal table had no judge
+
+`docs/refusals.md` publishes the vocabulary from `spec/refusals.json` and `check-docs.mjs` refuses a disagreement. `docs/recipes.md` publishes a second table - "The four refusals you meet first" - and nothing read it. A row naming `invented-refusal`, a code this tool cannot emit, passed `npm test`, `npm run check` and all 50 gates: a reader who met that refusal in a build would search a vocabulary that does not carry it.
+
+`check-docs.mjs` now walks every docs table whose first column is `Refusal` or `Code` and checks each name against the vocabulary, and it checks a heading that counts those rows in words against the rows themselves. Proven by mutation: `invented-refusal` is refused, "The five refusals" over four rows is refused, and both come back clean when restored.
+
