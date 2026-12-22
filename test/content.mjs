@@ -83,6 +83,14 @@ for (const sheet of ['web/src/styles.css', 'web/src/content.css', 'web/src/theme
   }
 }
 
+// -- the tier CI runs is the tier a contributor runs
+// `site:check` called `coreforge check` and CI calls `site:check`, so the 11
+// opt-in gates ran in no lane at all - ACTION PINS among them, the gate that
+// refuses a workflow action pinned to a moving tag.
+const scripts = JSON.parse(read('package.json')).scripts
+check('site:check runs the full gate tier', /coreforge check --all\b/.test(scripts['site:check']), scripts['site:check'])
+check('CI runs the site gates through the script', /run: npm run site:check/.test(read('.github/workflows/test.yml')), '.github/workflows/test.yml')
+
 if (fail.length) {
   console.error(`\n${fail.length} content check(s) failed of ${checks}:`);
   for (const f of fail) console.error(`  FAIL ${f}`);
