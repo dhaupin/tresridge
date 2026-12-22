@@ -219,6 +219,13 @@ Output is capped at 20 findings per refusal code, with a line counting the rest;
 `--all` prints every one and `--json` is always unbounded. The cap is per code,
 so a rare refusal is never scrolled off by a common one.
 
+A reader that closes the pipe first is not a crash. `tresridge rules | head` used to
+answer the listing with an uncaught `EPIPE` banner on stderr and exit 1, and the
+top-level catch dressed the write failure as a usage code named after the OS. A
+closed pipe now exits 0 with nothing on stderr: the reader took what it asked for
+and left, which is not a verdict about the tree. A refusal that happens *before*
+any write is unaffected - `lint /nope | head` still exits 2 with `tree-not-found`.
+
 ## Scale
 
 The tree is read once and held in memory, so cost is linear in records and in source

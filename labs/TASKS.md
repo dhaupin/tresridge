@@ -548,3 +548,11 @@ Both verbs filter against the declaration in force now, in the human line and in
 
 The list is complete now and the gate compares the SPEC sentence too, both directions: every exit-2 code the CLI emits is named there, and the sentence invents none. Proved by deleting `packs-invalid` from the sentence (`absent from SPEC: packs-invalid`) and by adding `made-up` (`not emitted: made-up`).
 
+### A closed pipe crashed the CLI
+
+`node bin/cli.mjs rules | head -2` printed a Node uncaught-exception banner over the listing and exited 1 (5 of 5 runs). Three things stacked: `console.log` throws when the pipe is closed, the top-level catch dressed the failure as `fail('EPIPE', ...)` - a usage code named after the OS - and the `HALT` sentinel thrown by `exit()` inside that catch escaped to the ESM entry point, where nothing answered it. The `exit()` drain design (wait for the pipe, then exit) is why `HALT` is thrown at all; it just had no handler for the case where the pipe is gone.
+
+A closed pipe now exits 0 with nothing on stderr, `HALT` is answered rather than rethrown, and `lint /nope | head` still exits 2 with `tree-not-found` - the fix must not swallow a refusal that happened before any write. Two checks in the tool battery pin both halves and fail against the old binary.
+
+backstruct was probed for the same shape and did not reproduce it: its stdout is a bounded report (a 2000-tombstone registry still prints 663 bytes), so a single write lands before the reader closes. No guard was added there - an unproven fix is a green check that does not judge.
+

@@ -12,6 +12,21 @@ import { VOCABULARY } from '../src/vocabulary.mjs';
 import { RULES } from '../src/rules.mjs';
 import { collectPacks, checksOf, vocabularyOf, discoverPackTree, loadPackDir, censusIds, armedCoverageProblem, runArmedRow } from '../src/packs.mjs';
 
+// A reader that closes the pipe first (`tresridge rules | head`) is not a crash.
+// Node turns the write into an uncaught EPIPE and prints a stack banner over the
+// answer the reader asked for; the answer was delivered, so the run exits 0.
+const gone = (err) => {
+  // `HALT` is `exit()`'s sentinel, and the real exit is already scheduled behind
+  // the pipe's drain - exiting here would cut the payload it is waiting to send.
+  if (err === HALT) return;
+  if (err && err.code === 'EPIPE') process.exit(process.exitCode ?? 0);
+  throw err;
+};
+// A write to a closed pipe throws synchronously where an async one emits, so both
+// paths need the same answer: the reader left, and a stack banner is not a verdict.
+process.on('uncaughtException', gone);
+for (const stream of [process.stdout, process.stderr]) stream.on('error', gone);
+
 const USAGE = `tresridge - the .tres relation standard
 
   tresridge lint <tree> [--decl <file>] [--rules <module>] [--reader <module>] [--packs <dir>]... [--json] [--all]
@@ -868,5 +883,13 @@ try {
   // `HALT` means `exit()` already reported and scheduled the real exit.
   // A host module that throws is the host's bug, and `internal-error` tells a
   // reader to file one against this tool. The module names its own code.
-  if (err !== HALT) fail(err && err.code ? err.code : 'internal-error', err.message);
+  if (err === HALT) {
+    // `exit()` already reported and scheduled the real exit.
+  } else if (err && err.code === 'EPIPE') {
+    // `rules | head` closes the pipe mid-listing: the reader has its answer, and
+    // reporting EPIPE as a usage code would name a refusal that never happened.
+    process.exit(process.exitCode ?? 0);
+  } else {
+    fail(err && err.code ? err.code : 'internal-error', err.message);
+  }
 }

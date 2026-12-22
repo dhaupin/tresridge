@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: a reader that closes the pipe is not a crash
+
+`tresridge rules | head` printed a Node `triggerUncaughtException` banner on stderr and exited 1. The listing is written with `console.log`, a closed pipe makes that write fail, and the top-level catch turned the failure into `fail('EPIPE', ...)` - a usage code named after the OS - whose own exit path threw `HALT` where nothing answered it. The banner landed on top of the answer the reader had already taken.
+
+A closed pipe now exits 0 with nothing on stderr, and `HALT` escaping the catch is answered instead of rethrown. A refusal that happens before any write is untouched: `lint /nope | head` still exits 2 with `tree-not-found`. Two checks in the tool battery pin it (stderr empty, exit 0), and both fail against the old binary.
+
 ### Fixed: the SPEC's usage-code list was missing two codes the tool emits
 
 `docs/cli.md` carries a refusal table, and a gate compares it against the codes `bin/cli.mjs` can emit, so that table is complete. SPEC section 8 carries the same list as prose, and nothing compared it. It was missing `packs-invalid` (`--packs` names a file, or a `pack.json` that cannot be read) and `graph-out-overwrites` (`--out` names a file that differs from the draft). A host implementing against the SPEC would have met two codes its contract did not name.
