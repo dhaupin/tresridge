@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed: a module that fails to load names itself
+
+`--rules` and `--reader` answered a throwing module with `--rules module failed to load: boom`, which leaves a run with two modules unable to say which one broke. Both refusals now name the path the flag resolved to, matching what `--rules module not found: <path>` already did. The battery's two checks require the path rather than accepting the code alone.
+
 ### Fixed: a reader that closes the pipe is not a crash
 
 `tresridge rules | head` printed a Node `triggerUncaughtException` banner on stderr and exited 1. The listing is written with `console.log`, a closed pipe makes that write fail, and the top-level catch turned the failure into `fail('EPIPE', ...)` - a usage code named after the OS - whose own exit path threw `HALT` where nothing answered it. The banner landed on top of the answer the reader had already taken.
