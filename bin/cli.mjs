@@ -165,6 +165,16 @@ function failDeclaration(errors) {
 if (!cmd || cmd === '--help' || cmd === '-h') { console.log(USAGE); exit(cmd ? 0 : 2); }
 // `lint --help` used to treat the flag as the tree and answer `tree-not-found`.
 if (has('--help') || has('-h')) { console.log(USAGE); exit(0); }
+
+// The verb is judged before anything reads a path. `frobnicate` alone said
+// "frobnicate needs a tree path", `frobnicate nowhere` said tree-not-found, and
+// `frobnicate <a directory above the root>` said not-a-tree-root: the documented
+// `unknown-command` code was reachable only when the typo happened to carry a
+// valid tree root, so a host branching on it missed every other spelling of the
+// same mistake. COMMAND_FLAGS is the verb list, and it already existed here.
+if (!Object.hasOwn(COMMAND_FLAGS, cmd) && cmd !== '--version' && cmd !== '-v') {
+  fail('unknown-command', `unknown command: ${cmd}`, { hints: ['run `tresridge --help` for usage'] });
+}
 checkFlags(cmd);
 
 // Every command takes at most one positional, and nothing reads argv[2]: an
@@ -834,8 +844,6 @@ try {
     exit(result.violations.length ? 1 : 0);
   }
 
-  if (has('--json')) console.log(JSON.stringify({ ok: false, exit: 2, error: { code: 'unknown-command', detail: `unknown command: ${cmd}`, hints: [] } }, null, 2));
-  console.error(USAGE); exit(2);
 } catch (err) {
   // A stack overflow used to surface here as a bare `Maximum call stack size exceeded`
   // under exit 2, naming neither the tree nor the field. The cycle walk is iterative now,

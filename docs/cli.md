@@ -127,7 +127,7 @@ A refusal is about the *call*, not the tree: it carries exit `2` and prints no v
 | code | exit | when |
 | ---- | ---- | ---- |
 | `usage` | 2 | an unknown flag for that verb, or an argument the verb does not take. The hint lists what the verb does take. |
-| `unknown-command` | 2 | the first argument is not one of the verbs. The usage is printed under the object. |
+| `unknown-command` | 2 | the first argument is not one of the verbs - judged before any path is read, so `frobnicate`, `frobnicate nowhere` and `frobnicate <a real tree>` all refuse with this one code. The hint points at `--help`. |
 | `flag-value-missing` | 2 | a value flag with no value, or with an empty one (`--decl ""` is an unset variable, not a request). |
 | `tree-not-found` | 2 | the tree argument names nothing on disk. |
 | `declaration-not-found` | 2 | `--decl` names a file that does not exist. |

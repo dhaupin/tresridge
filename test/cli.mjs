@@ -1582,6 +1582,33 @@ export const reader = {
     check('the run stays clean', /0 violation\(s\)/.test(r.out), r.out.trim());
   }
 
+  // -- a mistyped verb is one refusal, however it is spelled -------------------
+  {
+    const d = make(CLEAN);
+    const cases = [
+      ['alone', ['frobnicate']],
+      ['with --json', ['frobnicate', '--json']],
+      ['with a path that does not exist', ['frobnicate', 'nowhere', '--json']],
+      ['with a directory above the tree root', ['frobnicate', ROOT, '--json']],
+      ['with a valid tree', ['frobnicate', d, '--json']],
+      ['with two positionals', ['frobnicate', d, 'other', '--json']],
+    ];
+    for (const [label, args] of cases) {
+      const r = cli(args);
+      expectCode(`a verb typo ${label} exits 2`, r, 2);
+      if (args.includes('--json')) {
+        let body = null;
+        try { body = JSON.parse(r.out); } catch { body = null; }
+        check(`a verb typo ${label} answers with the object`, body !== null, r.out.trim().slice(0, 80));
+        check(`a verb typo ${label} is unknown-command, not usage/tree-not-found`,
+          body && body.error && body.error.code === 'unknown-command', body && body.error ? body.error.code : '(none)');
+        check(`a verb typo ${label} carries the exit in the object`, body && body.exit === 2, JSON.stringify(body && body.exit));
+      } else {
+        check(`a verb typo ${label} names unknown-command on stderr`, /unknown-command/.test(r.err), r.err.trim().split('\n')[0]);
+      }
+    }
+  }
+
   // -- a link above the draft is still a link --------------------------------
   if (process.platform !== 'win32') {
     const d = make(CLEAN);
