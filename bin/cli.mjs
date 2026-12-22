@@ -731,7 +731,10 @@ try {
       console.error(`tresridge: ${outPath} already exists - the draft was NOT written`);
       console.error(`  try: --out <file> to write it elsewhere, or --against ${outPath} to diff the tree against it`);
     }
-    if (has('--json')) { console.log(JSON.stringify({ declaration, residue: { ...residue, probable: reportable } }, null, 2)); }
+    // A machine cannot see stderr's "NOT written", and `--json` with `--out` DOES
+    // write: the side effect is named in the data, so a host never has to guess
+    // whether the draft it asked for exists.
+    if (has('--json')) { console.log(JSON.stringify({ declaration, residue: { ...residue, probable: reportable }, written: writes ? outPath : null }, null, 2)); }
     else {
       console.log(`tresridge graph: ${tree.families.length} families, ${tree.records.length} records, ${declaration.edges.length} edges inferred`);
       console.log(`  residue: ${residue.undeclared.length} field(s) need declaration`);

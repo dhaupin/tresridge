@@ -14,6 +14,12 @@ Nothing in the CLI read `argv[2]`, so an extra path was dropped without a word: 
 
 The summary counted packs that *loaded*, so a root whose only pack had a broken manifest printed `0 pack(s) checked` beside its `FAIL`. It now says `0 of 1 pack(s) checked`, and `--json` carries `packsFound` beside `packsChecked` for the same reason.
 
+### Fixed: `graph`'s write was invisible to a machine, and the docs promised a refusal it did not make
+
+`graph --json` printed the declaration and the residue but not whether it had written a draft, and `--json --out` does write: a host could not tell "wrote it" from "wrote nothing" without stat-ing a path it had to reconstruct. The JSON now carries `written: <path>` or `written: null`.
+
+`docs/cli.md` said `graph` refuses to write over an existing differing declaration "whether or not `--out` named it", exit 2. Only an explicit `--out` does that; the default target (`<tree>/relations.json`) is never overwritten and the run exits 0 with the residue on stdout and a note on stderr. The docs now say what the code does, and why: the default run is the on-ramp, and its product is the residue.
+
 ### Fixed: a row that floods stdout floods the lint
 
 `lint-packs --deep` runs the pack's declared row, so the host inherits whatever that row prints. Two shapes came out of the walk:

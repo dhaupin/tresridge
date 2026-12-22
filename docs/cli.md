@@ -166,11 +166,18 @@ npx tresridge graph data/ --out relations.json
 The residue - the fields the resolution rule could not resolve - is printed as a
 short, honest list: these need your call.
 
-A draft is a proposal, not the law. `graph` refuses to write over a file that
-already exists and differs from the draft (`graph-out-overwrites`, exit 2),
-whether or not `--out` named it: a draft carries no `kind`, no `required`, and
-none of the decisions inference cannot make. Writing the same draft twice is a
-no-op write; `--force` replaces a file deliberately.
+A draft is a proposal, not the law. A draft carries no `kind`, no `required`, and
+none of the decisions inference cannot make, so `graph` will not replace one of
+those by accident. An explicit `--out` that names an existing file whose content
+differs from the draft is refused (`graph-out-overwrites`, exit 2); the default
+target is the tree's own `relations.json`, and a declaration already sitting
+there is never overwritten at all - the run still succeeds, prints the residue,
+and says on stderr that nothing was written, because inference did happen and the
+residue is the answer. `--against <the declaration>` is the way to diff it.
+Writing the same draft twice is a no-op write; `--force` replaces a file
+deliberately. `--json` never writes unless `--out` names a path, and it reports
+`written: <path>` or `written: null`, so a host can see the side effect it cannot
+otherwise observe.
 
 `--against <file>` turns `graph` into a drift gate. It diffs the declaration the
 tree implies against a committed one and reports what was added, removed, or

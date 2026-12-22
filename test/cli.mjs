@@ -231,6 +231,19 @@ try {
     check('the ratio never exceeds 1.00', row ? row.ratio <= 1 : false, JSON.stringify(row));
   }
 
+  // A machine read cannot see stderr, so the draft's side effect is in the data:
+  // `--json --out` writes and says where, and `--json` alone writes nowhere. A host
+  // that asks for a draft and gets `written: null` knows it has nothing to commit.
+  {
+    const d = make({ 'species/sp_1.tres': 'script_class="SpeciesData"\nid = "sp_1"\n' });
+    const target = join(d, 'draft.json');
+    const wrote = JSON.parse(cli(['graph', d, '--json', '--out', target]).out);
+    check('graph --json --out names the file it wrote', wrote.written === target, JSON.stringify(wrote.written));
+    check('graph --json --out really wrote it', existsSync(target), 'no draft');
+    const query = JSON.parse(cli(['graph', d, '--json']).out);
+    check('graph --json alone writes nothing and says so', query.written === null, JSON.stringify(query.written));
+  }
+
   // A field whose values are NOT ids from another family stays silent: widened
   // residue is for references, not for every string field.
   {

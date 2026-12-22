@@ -442,3 +442,10 @@ PR #107 merged to `staging`, promoted to `main` (7341bc1). `npm test` 10/10, `bu
 - The same shape sat under every other verb: nothing reads `argv[2]`, so `lint tree typo` judged `tree` and `rules whatever` judged nothing. The CLI now counts the tokens no flag claims and refuses more than one (`rules` takes none), naming them.
 - The lint's summary counted packs that *loaded*, so a root whose only pack had a broken manifest printed `0 pack(s) checked` beside its `FAIL`. It reads `0 of 1 pack(s) checked` now, and `--json` carries `packsFound` beside `packsChecked`.
 - Mutation-checked both: reverting the positional read turns the pack battery red (2 of 65) and the CLI battery red (4 of 287). `npm run check:tool` and `npm run site:check` green.
+
+## Session: tresridge graph, a write a machine could not see
+
+- `graph --json` reported the declaration and residue but never whether it had written a draft; `--json --out` does write. `written: <path>|null` is now in the JSON, so a host does not stat a path it reconstructed from a flag.
+- `docs/cli.md` claimed `graph` refuses an existing differing declaration "whether or not `--out` named it" (exit 2). Only `--out` refuses; the default target exits 0 with a note on stderr. Docs corrected to the code, with the reasoning (the default run is the on-ramp; its product is the residue).
+- Probed and found honest: `spec`/`untilScheme`/`scan[].comment` refusals, `undeclared-family` vs `name-dir-mismatch` in both directions, `--against` on a missing file (2), a symlinked `--out` (2), `--json` never writing without `--out`.
+- Mutation-checked: with `written` removed, both new checks fail; restored, the battery is green.
