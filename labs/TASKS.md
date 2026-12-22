@@ -435,3 +435,10 @@ PR #107 merged to `staging`, promoted to `main` (7341bc1). `npm test` 10/10, `bu
 - Walking the new armed row for silent-pass defects turned up a robustness one instead: a row printing 2 MB on a single line was echoed into the terminal whole (the "last three lines" display is one line when the row prints one line), carried into `--json`, and a row past `spawnSync`'s default buffer was refused with `spawnSync /usr/local/bin/node ENOBUFS` and `(exit null)` - the buffer talking, not the pack.
 - `runArmedRow` now sets an explicit 4 MB buffer, clips what it keeps to 8 KB at each end (with the clipped byte count), and reports `printed more than its 4 MB output buffer`. `ARMED` carries the row's real output size and the clip, echoed lines are cut at 160 characters, and a run that did not exit says so.
 - Six checks in `test/packs.mjs` hold it: 2 MB passes and is clipped, 6 MB is refused by name, and the host's own output stays under 5 KB in both cases. Mutation-tested: removing the clip and removing the overflow reason each turn the battery red. `npm run check:tool` green (63 pack checks), CI green on both lanes.
+
+## Session: the path the CLI dropped
+
+- `lint-packs` read its directory from `argv[1]` only, so `lint-packs --deep packs` dropped the path and judged the package's own packs - `packsChecked: 1`, `godot-shapes`, green, about a directory nobody named. The path is now the one positional anywhere after the verb.
+- The same shape sat under every other verb: nothing reads `argv[2]`, so `lint tree typo` judged `tree` and `rules whatever` judged nothing. The CLI now counts the tokens no flag claims and refuses more than one (`rules` takes none), naming them.
+- The lint's summary counted packs that *loaded*, so a root whose only pack had a broken manifest printed `0 pack(s) checked` beside its `FAIL`. It reads `0 of 1 pack(s) checked` now, and `--json` carries `packsFound` beside `packsChecked`.
+- Mutation-checked both: reverting the positional read turns the pack battery red (2 of 65) and the CLI battery red (4 of 287). `npm run check:tool` and `npm run site:check` green.

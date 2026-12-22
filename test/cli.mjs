@@ -313,6 +313,16 @@ try {
   expectCode('no arguments is a usage error', cli([]), 2);
   expectCode('unknown verb is a usage error', cli(['bogus', '/tmp']), 2);
   expectCode('missing tree is a usage error', cli(['lint', '/nope/not/here']), 2);
+  // Nothing reads argv[2], so a second path used to be dropped without a word:
+  // `lint tree typo` judged `tree`, and `rules whatever` judged nothing at all.
+  {
+    const d = make(CLEAN);
+    const two = cli(['lint', d, d]);
+    expectCode('two paths is a usage error', two, 2);
+    check('the second path is named', /lint takes one path, got 2/.test(two.err), two.err.trim());
+    check('a second path yields no verdict about the corpus', !/violation\(s\)/.test(two.out), two.out.trim());
+    expectCode('a path after a verb that takes none is a usage error', cli(['rules', d]), 2);
+  }
 
   // The refusal table in docs/cli.md is a claim about this file: every code the
   // CLI can emit is documented, and nothing documented is a code it cannot emit.

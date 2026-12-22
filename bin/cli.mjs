@@ -167,6 +167,28 @@ if (!cmd || cmd === '--help' || cmd === '-h') { console.log(USAGE); exit(cmd ? 0
 if (has('--help') || has('-h')) { console.log(USAGE); exit(0); }
 checkFlags(cmd);
 
+// Every command takes at most one positional, and nothing reads argv[2]: an
+// extra path was dropped without a word, so `lint tree typo` judged `tree` and
+// `rules whatever` judged nothing at all. The count is taken over the tokens no
+// flag claims - a `--decl x` value is a flag's, not a path.
+function positionals() {
+  const out = [];
+  for (let i = 1; i < argv.length; i += 1) {
+    const token = argv[i];
+    if (token.startsWith('-')) { if (VALUE_FLAGS.has(token)) i += 1; continue; }
+    out.push(token);
+  }
+  return out;
+}
+const args = positionals();
+const maxPositional = cmd === 'rules' ? 0 : 1;
+if (args.length > maxPositional) {
+  fail('usage', maxPositional === 0
+    ? `${cmd} takes no path, got ${args.length}`
+    : `${cmd} takes one path, got ${args.length}: ${args.map((a) => JSON.stringify(a)).join(', ')}`,
+  { hints: [`run \`tresridge --help\` for usage`] });
+}
+
 /**
  * Print findings, capped per code unless `--all`.
  *
@@ -219,10 +241,8 @@ if (cmd === 'lint-packs') {
   // The path may sit anywhere after the command: `lint-packs --deep packs` used to
   // read argv[1] only, so a trailing path was dropped and the run judged the
   // package's own packs while reporting green about a directory nobody named.
-  const given = argv.slice(1).filter((t) => !t.startsWith('-'));
-  if (given.length > 1) fail('usage', `lint-packs takes one packs dir, got ${given.length}`, { hints: ['one directory: a pack, or a root whose children are packs'] });
-  const explicit = given.length === 1;
-  const dirArg = explicit ? given[0] : 'packs/public';
+  const explicit = args.length === 1;
+  const dirArg = explicit ? args[0] : 'packs/public';
   const dir = isAbsolute(dirArg) ? dirArg
     : explicit ? resolve(process.cwd(), dirArg)
       : fileURLToPath(new URL('../packs/public', import.meta.url));

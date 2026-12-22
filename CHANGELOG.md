@@ -10,6 +10,8 @@ All notable changes to this project are documented here. The format is based on
 
 `lint-packs` read its directory from `argv[1]` only, so `lint-packs --deep packs` dropped the path and judged the package's own packs - a green verdict about a directory nobody named. The path is now the one positional anywhere after the command, and two of them are a usage error rather than one silently winning.
 
+Nothing in the CLI read `argv[2]`, so an extra path was dropped without a word: `lint tree typo` judged `tree`, and `rules whatever` judged nothing at all. Every command now counts the tokens no flag claims, refuses more than one (none for `rules`), and names them.
+
 The summary counted packs that *loaded*, so a root whose only pack had a broken manifest printed `0 pack(s) checked` beside its `FAIL`. It now says `0 of 1 pack(s) checked`, and `--json` carries `packsFound` beside `packsChecked` for the same reason.
 
 ### Fixed: a row that floods stdout floods the lint

@@ -77,6 +77,15 @@ npx tresridge lint data/ --decll relations.json
 #   try: lint takes: --decl --rules --reader --packs --json --all --help -h
 ```
 
+The same law covers the positional. Nothing in the CLI reads a second path, so an extra one used to be dropped without a word:
+
+```bash
+npx tresridge lint data/ typo/
+# tresridge: usage: lint takes one path, got 2: "data/", "typo/"
+```
+
+`rules` takes none, so `tresridge rules data/` is refused for the same reason. `lint-packs` takes its directory anywhere after the verb (`lint-packs --deep packs` reads `packs`), and two directories are a usage error rather than one silently winning.
+
 Both halves of that matter. An ignored flag meant `--decll` ran clean against the
 **default** declaration - a verdict over a different file than the one asked for -
 and a flag given with no value (`--decl` at the end of the line) fell back to the
