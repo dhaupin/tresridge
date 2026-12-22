@@ -509,3 +509,9 @@ PR #107 merged to `staging`, promoted to `main` (7341bc1). `npm test` 10/10, `bu
 - `scripts/run-packs.mjs` prints the name instead of a stack trace (exit 2, the same code the CLI uses).
 - 18 checks in `test/packs.mjs` (88 honest): each malformed shape is refused as `rules-invalid`, names the pack and rule, matches its shape, and never reads as `internal-error`; a quiet rule is a clean run; the campaign lane names it too. Mutation-checked: with `src/rules.mjs` reverted, 15 fail.
 - `docs/cli.md` `rules-invalid` row and the paragraph beside it state the contract.
+
+## Round 32 - the glob matrix, read out loud
+
+- `*` stopped crossing a segment last round; `**` is still `.*`, so `npcs/**/*.tres` needs the slash to stand on and does not match `npcs/a.tres`. Verified against the shipped matcher (seven patterns), written into SPEC section 9 and `docs/refusals.md`, and pinned by two CLI checks so the prose cannot drift from the code. It is a loud shape - the record refuses rather than being excused - so it is a reading problem, not a silent pass.
+- The four fixes landed in sequence, each rebased on the merged main and re-run: BOM (#109), the rule's declared severity (#110), the segment-bounded star (#111), a rule that throws or returns garbage (#112). After all four, `check` is 304 CLI, 94 pack, 46 reader, 40 row, 102 type, 48 content checks; `check --all` 47 gates, 2 skipped.
+- `staging` follows main by the sync job, one push behind - confirmed, not a drift.

@@ -1009,6 +1009,21 @@ try {
           }, null, 2),
         })]);
         expectCode('a double star reaches the whole subtree', doubled, 0);
+        // `**` is a run of characters, not a directory wildcard: the slash after it is
+        // literal, so `npcs/**/*.tres` needs one more segment than `npcs/a.tres` has.
+        // SPEC section 9 says so, and a reader who expects bash's `**/` should hear it
+        // from the docs rather than from a violation that looks like a tool bug.
+        const slashStar = cli(['lint', make({
+          ...nested,
+          'relations.json': JSON.stringify({
+            ...JSON.parse(DECL),
+            baselines: [{ code: 'dangling-ref', record: 'npcs/**/*.tres', reason: 'the subtree', expires: '2030-01-01' }],
+          }, null, 2),
+        })]);
+        expectCode('a slash-star-star glob needs a slash to stand on', slashStar, 1);
+        check('the nested record is excused, the top one is not',
+          /npc_smith\.tres/.test(slashStar.out) && !/npc_deep\.tres/.test(slashStar.out),
+          slashStar.out.trim().split('\n').slice(0, 3).join(' | '));
       }
       // These two threw `Cannot read properties of null` - an exit-2 stack trace where
       // a named declaration refusal belongs.
