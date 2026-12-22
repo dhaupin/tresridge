@@ -42,6 +42,8 @@ The body of a record is host-owned in full. Exactly one law is shared:
 
 Two corollaries follow. Two records with one id are refused as `duplicate-record-id`, and an id-less record is keyed by its path so two of them stay two records. A file that cannot be read as a record is refused as `unparseable-record`, never read as an empty one.
 
+A record is a file the tree carries, not a path that resolves to one. A FIFO, socket or device where a record belongs is `unparseable-record` with the kind named - reading it would block the run forever - and a symlink that resolves outside the tree is `unparseable-record` too, because the record would be a file the tree does not have. A link that stays inside the tree is a record. The declaration is a file for the same reason: a `relations.json` that is a pipe is refused as `declaration-unparseable` instead of hanging, and `graph --out` writes to a file, never through a link.
+
 ## The edge
 
 An edge is one field on a family's records that points at another family, declared once per `(family, field)`.

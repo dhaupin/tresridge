@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // tresridge CLI. Exit contract: 0 clean, 1 violations, 2 usage (SPEC section 8).
 
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, statSync, lstatSync } from 'node:fs';
 import { resolve, isAbsolute, join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { readTree, rootProblem, readerProblem } from '../src/tres.mjs';
@@ -335,6 +335,12 @@ const declPath = resolveDecl(flag('--decl')).path;
  * message has to say which contract.
  */
 function readDeclaration(path) {
+  // A declaration is a file. A FIFO here made every verb that needs the contract
+  // block before printing anything - `lint` on a tree whose `relations.json` was
+  // a pipe never returned.
+  let st
+  try { st = statSync(path) } catch { st = null }
+  if (st && !st.isFile()) fail('declaration-unparseable', `declaration ${path} is not a regular file - a declaration is a file this tree carries`)
   const raw = readFileSync(path, 'utf8');
   try {
     return JSON.parse(raw);
@@ -615,6 +621,18 @@ try {
     // mean it. The run still succeeds - inference did happen - and says plainly that
     // nothing was written, because a silent no-op is the defect being fixed here.
     const draft = JSON.stringify(declaration, null, 2) + '\n';
+    // A draft is written to a file. `--out` may name a path outside the tree (the
+    // hint below says "write it elsewhere"), but not a link and not a pipe: a
+    // symlink carried the write to whatever it named - `--out out/g.json` with
+    // `out/g.json -> /tmp/x` created `/tmp/x` and reported the draft written -
+    // and a FIFO blocked the run with no output.
+    const link = (() => { try { return lstatSync(outPath) } catch { return null } })();
+    if (link) {
+      const real = (() => { try { return statSync(outPath) } catch { return null } })();
+      if (link.isSymbolicLink() || !real || !real.isFile()) {
+        fail('graph-out-overwrites', `${outPath} is ${link.isSymbolicLink() ? 'a symlink' : 'not a regular file'} - a draft is written to a file, not through a link`);
+      }
+    }
     const existing = existsSync(outPath) ? readFileSync(outPath, 'utf8') : null;
     if (out && existing !== null && existing !== draft && !has('--force')) {
       fail('graph-out-overwrites',
