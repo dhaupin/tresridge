@@ -10,7 +10,7 @@ import { lint, validateDeclaration, SCHEMA_VERSION } from '../src/lint.mjs';
 import { inferFrom, diffDeclaration } from '../src/graph.mjs';
 import { VOCABULARY } from '../src/vocabulary.mjs';
 import { RULES } from '../src/rules.mjs';
-import { collectPacks, checksOf, vocabularyOf, discoverPackDirs, loadPackDir, censusIds } from '../src/packs.mjs';
+import { collectPacks, checksOf, vocabularyOf, discoverPackDirs, loadPackDir, censusIds, armedCoverageProblem, runArmedRow } from '../src/packs.mjs';
 
 const USAGE = `tresridge - the .tres relation standard
 
@@ -225,6 +225,7 @@ if (cmd === 'lint-packs') {
   const deep = has('--deep');
   const violations = [];
   const warnings = [];
+  const armedRuns = [];
   let checked = 0;
   const seen = new Map();
   const dirs = existsSync(join(dir, 'pack.json')) ? [dir] : discoverPackDirs(dir);
@@ -249,10 +250,29 @@ if (cmd === 'lint-packs') {
     if (deep) {
       const armed = pack.spec.armedCoverage;
       if (armed !== undefined) {
-        const rel = String(armed);
-        const inside = !isAbsolute(rel) && !rel.split('/').includes('..');
-        if (!inside || !existsSync(join(pack.dir, rel))) {
-          violations.push({ pack: pack.name, code: 'armed-coverage', detail: `armedCoverage names ${JSON.stringify(armed)}, which does not ship inside the pack dir` });
+        // Containment is resolved, not read lexically: a link inside the pack
+        // that points out of it is not the pack's own row (the same containment
+        // packstruct applies, and the same one this host applies to its paths).
+        const problem = armedCoverageProblem(pack.dir, String(armed));
+        if (problem) {
+          violations.push({ pack: pack.name, code: 'armed-coverage', detail: `armedCoverage ${problem}` });
+        } else {
+          // The declaration is a claim only the host can honor: packstruct
+          // confirms the file ships and never runs it. `--deep` runs it.
+          const run = runArmedRow(pack.dir, String(armed));
+          armedRuns.push({ pack: pack.name, row: String(armed), ok: run.ok, status: run.status, stdout: run.stdout.trim().split('\n').filter(Boolean).slice(-3) });
+          if (!run.ok) {
+            const why = run.timedOut ? 'timed out' : run.error ? run.error : run.signal ? `was killed by ${run.signal}` : `exited ${run.status}`;
+            // The first line of the row's own output, not the last: a thrown
+            // Error prints its message first and its stack after, and the stack
+            // is not the reason.
+            const lines = (run.stderr || run.stdout || '').split('\n').map((l) => l.trim()).filter(Boolean);
+            // Node prints the file location and a caret before the thrown
+            // Error's own message, so the message is the first line shaped
+            // like one; failing that, the first line there is.
+            const said = lines.find((l) => /^[\w$]*(Error|Exception)\b/.test(l)) ?? lines[0];
+            violations.push({ pack: pack.name, code: 'armed-run', detail: `armedCoverage row ${JSON.stringify(String(armed))} ${why}${said ? `: ${said.slice(0, 200)}` : ''} - a row that does not run does not arm` });
+          }
         }
       }
     }
@@ -296,9 +316,10 @@ if (cmd === 'lint-packs') {
     }
   }
   if (has('--json')) {
-    console.log(JSON.stringify({ schemaVersion: 1, packsChecked: checked, deep, violations, warnings }, null, 2));
+    console.log(JSON.stringify({ schemaVersion: 1, packsChecked: checked, deep, violations, warnings, armed: armedRuns }, null, 2));
   } else {
     console.log(`tresridge lint-packs${deep ? ' --deep' : ''}: ${checked} pack(s) checked in ${dirArg}`);
+    for (const a of armedRuns) console.log(`  ARMED ${a.pack} ${a.row} (exit ${a.status})${a.stdout.length ? `: ${a.stdout[a.stdout.length - 1]}` : ' - the row printed nothing'}`);
     for (const w of warnings) console.log(`  WARN  ${w.pack} [${w.code}]: ${w.detail}`);
     for (const v of violations) console.log(`  FAIL  ${v.pack} [${v.code}]: ${v.detail}`);
     console.log(`  ${violations.length} violation(s), ${warnings.length} warning(s)`);

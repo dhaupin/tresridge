@@ -31,7 +31,9 @@ The **reference deployment** numbers are a dated snapshot of a host tree this re
 
 ## The served status, and its contract
 
-The site serves `status.json` at the fixed path `/status.json`, generated on every web build by `web/scripts/build-status.mjs`. It carries three legs, each one the verdict of a real run over a committed source: the conformance fixture linted by `bin/cli.mjs`, the committed refusal matrix, and the vocabulary gate. The pack rows are read from `packs/public/*/pack.json`.
+The site serves `status.json` at the fixed path `/status.json`, generated on every web build by `web/scripts/build-status.mjs`. It carries three legs, each one the verdict of a real run over a committed source: the conformance fixture linted by `bin/cli.mjs`, the committed refusal matrix, and the vocabulary gate.
+
+The pack rows carry the pack gate's verdict, not just its shape. Each row is read from `packs/public/*/pack.json` and then judged by `lint-packs --deep --json` - the same gate CI runs, spawned rather than reimplemented, because a second copy of the pack rules inside this emitter is a copy that can drift. A pack that invents a code, ships a row that points out of itself, or ships a row that exits nonzero is `RED` with the failing code in `detail`. The file also carries one top-level `ok`, true only when every leg and every pack row is `PASS`: a consumer that trusts a single boolean cannot be told a red row is green.
 
 The file is generated, never hand-edited, and it is gitignored: a committed copy would drift the moment the fixture or the matrix changed. The emitter refuses rather than guesses - an unreadable matrix, an empty pack surface, or a missing vocabulary fails the build instead of serving a number nobody measured.
 

@@ -8,6 +8,18 @@ All notable changes to this project are documented here. The format is based on
 
 The wall walk: every CLI surface exercised as a program, and the four places where a run could come back clean without having judged what it was asked to judge.
 
+### Fixed: a pack that lies about its own coverage
+
+`armedCoverage` is the one manifest key whose claim nothing checked. packstruct confirms the file ships and deliberately never runs it (*runs are the host's business*), and tresridge - the host - didn't run it either. Three shapes passed every gate:
+
+- `lint-packs --deep` tested containment lexically (`not absolute, no .., exists`), so `test/run.mjs -> /etc/hostname` shipped as the pack's own armed row. packstruct's own lint refused it; the host did not.
+- A row that ships inside and exits nonzero passed, because nothing ran it. `armedCoverage: "test/run.mjs"` with a file that does nothing at all was a green pack.
+- `/status.json` reported the pack as a row with a check count and no verdict, so a pack `lint-packs --deep` refused arrived at the family contract as a passing row.
+
+`--deep` now runs the declared row (`node <row>`, exit 0 or `armed-run` quoting the row's first error line) and resolves containment instead of reading it, and the status emitter judges each pack through `lint-packs --deep --json` - spawned, not reimplemented - carrying `packs[].verdict`, `packs[].detail` and one top-level `ok`. The island shows a red pack row as red; a member serving the older shape shows unjudged, never passed.
+
+What the host cannot know is whether the row arms anything: a row that exits 0 having asserted nothing still passes. That limit is written down on `docs/packs.md` rather than papered over, and the gate records the row's output instead of a bare tick.
+
 ### Added: the site content battery
 
 `test/content.mjs` (48 checks, `[10/10]` in `npm test`) judges what no other gate did: that each shared file projects byte-identically into its docs page, that no Liquid survives the projection, that the renderer turns the prose's tables into tables, that every route in `site.config.js` has a page component and every page component is routed, and that each shared page is listed in the docs nav. Mutation-tested both ways - an edited docs page and a renderer without the table branch each fail it.

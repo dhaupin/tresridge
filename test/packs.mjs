@@ -12,9 +12,12 @@
 //   - a pack rule's finding carries the pack name
 //   - `lint-packs` refuses an invented code, a duplicate id, and a declared
 //     armedCoverage row that does not ship
+//   - `lint-packs --deep` refuses an armedCoverage that ships but points out of
+//     the pack (a symlink), and one that runs and exits nonzero: a declaration
+//     nothing runs is a claim with no teeth
 //   - the shipped pack passes its own armed row
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -219,6 +222,48 @@ try {
     check('lint-packs refuses a declared armedCoverage that does not ship',
       p2.violations.some((v) => v.code === 'armed-coverage'), r2.out);
 
+    // A row that ships and points OUT of the pack: lexically inside, resolved
+    // outside. The lexical test passed this; the run must not.
+    const root2b = tmp();
+    const linked = makePack({
+      root: root2b,
+      name: 'linked-row',
+      manifest: { armedCoverage: 'test/run.mjs' },
+      extra: { 'test/.keep': '' },
+    });
+    symlinkSync(join(ROOT, 'packs', 'public', 'godot-shapes', 'test', 'fixtures', 'run.mjs'), join(linked, 'test', 'run.mjs'));
+    const r2b = cli(['lint-packs', join(root2b, 'public'), '--deep', '--json']);
+    const p2b = JSON.parse(r2b.out);
+    check('lint-packs refuses an armedCoverage that resolves outside the pack',
+      p2b.violations.some((v) => v.code === 'armed-coverage' && /resolves outside/.test(v.detail)), r2b.out);
+    check('the escaping row is never run', (p2b.armed || []).length === 0, r2b.out);
+
+    // A row that ships inside and exits nonzero: it used to pass, because
+    // nothing ran it. `--deep` runs it now.
+    const root2c = tmp();
+    makePack({
+      root: root2c,
+      name: 'dead-row',
+      manifest: { armedCoverage: 'test/run.mjs' },
+      extra: { 'test/run.mjs': 'throw new Error("this row arms nothing")\n' },
+    });
+    const r2c = cli(['lint-packs', join(root2c, 'public'), '--deep', '--json']);
+    const p2c = JSON.parse(r2c.out);
+    check('lint-packs refuses an armedCoverage row that exits nonzero',
+      p2c.violations.some((v) => v.code === 'armed-run'), r2c.out);
+    check('the armed-run refusal names the thrown error, not a stack frame',
+      p2c.violations.some((v) => v.code === 'armed-run' && /this row arms nothing/.test(v.detail)), r2c.out);
+    check('the armed-run refusal says the row does not arm',
+      p2c.violations.some((v) => v.code === 'armed-run' && /does not arm/.test(v.detail)), r2c.out);
+    check('a failing row is not reported as armed', p2c.armed.length === 1 && p2c.armed[0].ok === false, r2c.out);
+
+    // The same row WITHOUT --deep is not run: running is the deep pass's job,
+    // and the shallow gate stays a manifest read.
+    const r2d = cli(['lint-packs', join(root2c, 'public'), '--json']);
+    const p2d = JSON.parse(r2d.out);
+    check('without --deep the armed row is not run',
+      p2d.armed.length === 0 && !p2d.violations.some((v) => v.code === 'armed-run'), r2d.out);
+
     const root3 = tmp();
     makePack({ root: root3, name: 'no-checks', entry: 'export default { name: "no-checks" }\n' });
     const r3 = cli(['lint-packs', join(root3, 'public'), '--json']);
@@ -237,6 +282,12 @@ try {
     const r = node([join(ROOT, 'packs', 'public', 'godot-shapes', 'test', 'fixtures', 'run.mjs')]);
     check('the shipped pack armed row passes', r.code === 0, r.err);
     check('the armed row reports what it fired', /armed row fired 1/.test(r.out), r.out);
+
+    const gate = JSON.parse(cli(['lint-packs', 'packs/public', '--deep', '--json']).out);
+    check('the gate records the shipped row as run and passing',
+      gate.armed.length === 1 && gate.armed[0].pack === 'godot-shapes' && gate.armed[0].ok === true, JSON.stringify(gate.armed));
+    check('the gate keeps the row\'s own receipt line',
+      gate.armed[0].stdout.some((l) => /armed row fired 1/.test(l)), JSON.stringify(gate.armed[0].stdout));
 
     const manifest = JSON.parse(readFileSync(join(ROOT, 'packs', 'public', 'godot-shapes', 'pack.json'), 'utf8'));
     check('the shipped pack declares armedCoverage', manifest.armedCoverage === 'test/fixtures/run.mjs', manifest.armedCoverage);

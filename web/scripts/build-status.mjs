@@ -12,7 +12,8 @@
  *   - the `vocabulary` leg runs the same gate CI runs: fifteen codes, each
  *     documented, implemented, and exercised.
  *   - the `packs` rows carry the packs this repo PRODUCES (packs/public/*),
- *     each with its committed check count.
+ *     each with its committed check count, the gate's verdict, and - when the
+ *     pack declares armed coverage - the result of running that row.
  *
  * Generated, never hand-edited: the file is REGENERATED on every web build
  * (the build script runs this first; locally `node web/scripts/build-status.mjs`),
@@ -21,12 +22,15 @@
  *
  * The dialect (family-status@1), thirty seconds:
  *
- *   { schema: 1, contract: "family-status@1", repo, site, docs, asOf,
+ *   { schema: 1, contract: "family-status@1", repo, site, docs, asOf, ok,
  *     legs: [{ leg, verdict, cases, counts, ledger }],
- *     packs: [{ name, spec, manifest, cases }] }
+ *     packs: [{ name, spec, manifest, cases, verdict, detail?, armed? }] }
  *
  * Verdict rule: a leg carries the tool's own verdict - PASS when the gate
- * exits 0, RED otherwise, never a fake pass.
+ * exits 0, RED otherwise, never a fake pass. A pack row carries the same
+ * verdict, taken from `lint-packs --deep --json`, and `ok` is true only when
+ * every leg and every pack row is PASS: a reader that trusts one boolean
+ * cannot be told a red row is green.
  *
  * Reader rule (the OTHER half of the contract): refuse on missing/renamed
  * schema or contract; render a not-yet row, never a guessed number.
@@ -127,10 +131,31 @@ function vocabularyLeg(root) {
 }
 
 /**
- * The packs this repo produces: packs/public/*, each read from its own
- * pack.json. Refuses loudly (never guesses) when the pack surface is empty.
+ * The pack gate's own verdict over packs/public, read from the CLI that owns it
+ * (`lint-packs --deep --json`). Re-running the gate is deliberate: a second
+ * implementation of the pack rules inside this emitter is a copy that can drift
+ * from the one CI runs, and the whole point of the row is that the number a
+ * reader sees is the number the gate produced.
+ *
+ * `lint-packs` exits 1 when it finds violations, so the exit status is not the
+ * verdict here - the parsed report is, and a report that does not parse is a
+ * refusal (never a guessed PASS).
  */
-async function packsOf(root) {
+function packsReport(root) {
+  const run = node(['bin/cli.mjs', 'lint-packs', 'packs/public', '--deep', '--json'], root)
+  try {
+    return JSON.parse(run.stdout)
+  } catch {
+    throw new Error('bin/cli.mjs lint-packs --deep --json did not return JSON - the pack surface cannot be judged, and status refuses to serve an unjudged row')
+  }
+}
+
+/**
+ * The packs this repo produces: packs/public/*, each read from its own
+ * pack.json and each carrying the gate's verdict. Refuses loudly (never
+ * guesses) when the pack surface is empty.
+ */
+async function packsOf(root, report) {
   const packsDir = join(root, 'packs', 'public')
   let entries
   try {
@@ -149,11 +174,19 @@ async function packsOf(root) {
       const list = mod.checks || mod.rules || []
       checks = Array.isArray(list) ? list.length : 0
     }
+    const failures = (report.violations || []).filter((v) => v.pack === name)
+    const armed = (report.armed || []).find((a) => a.pack === name)
     packs.push({
       name,
       spec: manifest.implements || 'packstruct@1',
       manifest: `packs/public/${name}/pack.json`,
       cases: checks,
+      verdict: failures.length ? 'RED' : 'PASS',
+      ...(failures.length ? { detail: failures.map((f) => `[${f.code}] ${f.detail}`).join('; ') } : {}),
+      // A pack that declares armed coverage is claiming a row that runs. The
+      // gate ran it; this records what came back, so "armed" is a fact in the
+      // file rather than a field in a manifest.
+      ...(armed ? { armed: { row: armed.row, ok: armed.ok, status: armed.status } } : {}),
     })
   }
   if (!packs.length) throw new Error('packs/public/ declares zero packs - a host that ships no packs has nothing to serve')
@@ -176,6 +209,12 @@ export async function build(root = REPO_ROOT) {
     // no git context (zip download): say worktree, never a fake sha
   }
 
+  const legs = [fixtureLeg(root), matrixLeg(root), vocabularyLeg(root)]
+  const packs = await packsOf(root, packsReport(root))
+  // The one reading a host needs: is every verdict in this file green? A leg
+  // that is RED and a pack that is RED both make it false, so a consumer that
+  // reads only `ok` cannot see a red row as a pass.
+  const ok = legs.every((l) => l.verdict === 'PASS') && packs.every((p) => p.verdict === 'PASS')
   return {
     schema: 1,
     contract: 'family-status@1',
@@ -183,8 +222,9 @@ export async function build(root = REPO_ROOT) {
     site: SITE,
     docs: DOCS,
     asOf,
-    legs: [fixtureLeg(root), matrixLeg(root), vocabularyLeg(root)],
-    packs: await packsOf(root),
+    ok,
+    legs,
+    packs,
   }
 }
 

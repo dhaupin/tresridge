@@ -17,7 +17,7 @@
 //     (a fetch target the CSP omits fails closed in the browser, as
 //     "Failed to fetch" - the exact bug this case exists to prevent)
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, readFileSync, cpSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -55,15 +55,29 @@ check('pack carries a check count', status.packs[0].cases > 0, `cases=${status.p
 }
 
 // A real root with the mandated inputs, one of them overridden.
-function rootWith({ omit = [], labs, emptyPacks = false } = {}) {
+function rootWith({ omit = [], labs, emptyPacks = false, packFault } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'tresridge-status-'));
   const entries = ['bin', 'src', 'conformance', 'scripts', 'spec', 'node_modules'];
-  if (!emptyPacks) entries.push('packs');
+  if (!emptyPacks && !packFault) entries.push('packs');
   for (const entry of entries) {
     if (omit.includes(entry)) continue;
     symlinkSync(join(REPO_ROOT, entry), join(dir, entry));
   }
   if (emptyPacks) mkdirSync(join(dir, 'packs', 'public'), { recursive: true });
+  if (packFault) {
+    // A pack that LIES about its own coverage, built from the shipped one so
+    // only the lie differs: 'unknown-rule' names a code its vocabulary does not
+    // carry, 'dead-row' ships an armedCoverage row that runs and throws.
+    const packDir = join(dir, 'packs', 'public', 'godot-shapes');
+    cpSync(join(REPO_ROOT, 'packs', 'public', 'godot-shapes'), packDir, { recursive: true });
+    if (packFault === 'unknown-rule') {
+      writeFileSync(join(packDir, 'refusals.json'), JSON.stringify({ schemaVersion: 1, codes: [] }, null, 2));
+    } else if (packFault === 'dead-row') {
+      writeFileSync(join(packDir, 'test', 'fixtures', 'run.mjs'), 'throw new Error("this row arms nothing")\n');
+    } else {
+      throw new Error(`unknown packFault ${packFault}`);
+    }
+  }
   mkdirSync(join(dir, 'labs'), { recursive: true });
   if (labs !== undefined) {
     writeFileSync(join(dir, 'labs', 'refusal-matrix.tresridge.json'), JSON.stringify(labs));
@@ -82,7 +96,30 @@ async function refuses(label, opts, pattern) {
   }
 }
 
-// 3. An empty matrix is not a clean matrix.
+// 3. A pack that lies about its own coverage cannot be served as a green row.
+//    The status file's whole job is to report the tool's own verdicts; before
+//    this, it read pack.json and never asked the gate that judges packs, so a
+//    broken pack arrived at /status.json as a passing row.
+{
+  const good = await build(rootWith());
+  check('a healthy repo says ok', good.ok === true, JSON.stringify(good.ok));
+  check('every pack row carries a verdict', good.packs.every((p) => p.verdict === 'PASS'), JSON.stringify(good.packs));
+  check('the shipped pack\'s armed row is reported as run and passing',
+    good.packs[0].armed && good.packs[0].armed.ok === true && good.packs[0].armed.status === 0, JSON.stringify(good.packs[0]));
+
+  const lying = await build(rootWith({ packFault: 'unknown-rule' }));
+  check('a pack that invents a code turns the file not-ok', lying.ok === false, JSON.stringify(lying.ok));
+  check('the lying pack is RED, not omitted', lying.packs.length === 1 && lying.packs[0].verdict === 'RED', JSON.stringify(lying.packs));
+  check('the RED row names the gate code that failed', /\[unknown-rule\]/.test(lying.packs[0].detail || ''), lying.packs[0].detail);
+
+  const dead = await build(rootWith({ packFault: 'dead-row' }));
+  check('a pack whose armed row throws turns the file not-ok', dead.ok === false, JSON.stringify(dead.ok));
+  check('the dead row is named as armed-run', /\[armed-run\]/.test(dead.packs[0].detail || ''), dead.packs[0].detail);
+  check('the dead row\'s armed record says it failed', dead.packs[0].armed && dead.packs[0].armed.ok === false, JSON.stringify(dead.packs[0].armed));
+  check('a red pack row does not hide a green leg set', dead.legs.every((l) => l.verdict === 'PASS'), JSON.stringify(dead.legs.map((l) => l.verdict)));
+}
+
+// 4. An empty matrix is not a clean matrix.
 await refuses('empty matrix refuses', { labs: { schema: 1, rows: [] } }, /zero rows/);
 
 // 4. A host that ships no packs has nothing to serve.

@@ -21,6 +21,18 @@ function legSummary(legs) {
   return legs.map((l) => `${l.leg} ${l.cases} ${l.verdict}`)
 }
 
+// A pack row carries its own verdict in the files that have one (family-status@1
+// grew `packs[].verdict` after a pack with a broken vocabulary was served as a
+// green row). Older members do not, and are shown as they are - unjudged, not
+// passed: a missing verdict is not a PASS.
+function packSummary(packs) {
+  const checks = packs.reduce((n, p) => n + (p.cases || 0), 0)
+  const judged = packs.filter((p) => p.verdict === 'PASS' || p.verdict === 'RED')
+  if (!judged.length) return `${packs.length} (${checks} checks)`
+  const red = judged.filter((p) => p.verdict === 'RED')
+  return `${packs.length} (${checks} checks) \u00b7 ${judged.length - red.length}/${judged.length} ${red.length ? `RED: ${red.map((p) => p.name).join(', ')}` : 'PASS'}`
+}
+
 export default function FamilyStatusIsland() {
   const [state, setState] = useState({ status: 'loading' })
 
@@ -95,9 +107,7 @@ export default function FamilyStatusIsland() {
                       {row.data.packs.length === 0 ? (
                         <em>none declared</em>
                       ) : (
-                        <span>
-                          {row.data.packs.length} ({row.data.packs.reduce((n, p) => n + (p.cases || 0), 0)} checks)
-                        </span>
+                        <span>{packSummary(row.data.packs)}</span>
                       )}
                     </td>
                     <td><code>{row.data.asOf || 'unknown'}</code></td>

@@ -29,7 +29,7 @@ npx tresridge --version
 | `graph` | infer a first-draft declaration from the tree (writes a draft). |
 | `doctor` | lint plus the graph residue, and a summary of what needs declaring. |
 | `rules` | list the refusal vocabulary ([`spec/refusals.json`](https://github.com/dhaupin/tresridge/blob/main/spec/refusals.json)), one source. |
-| `lint-packs` | check a packstruct pack (or a packs root) against the spec: manifest grammar, entry contract, and every code it declares. `--deep` also runs the pack's own checks over its fixtures. |
+| `lint-packs` | check a packstruct pack (or a packs root) against the spec: manifest grammar, entry contract, and every code it declares. `--deep` also censuses check ids and **runs** the pack's declared `armedCoverage` row, refusing one that resolves outside the pack or exits nonzero. |
 
 ## The contract root
 

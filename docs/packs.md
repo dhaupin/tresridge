@@ -64,6 +64,13 @@ A directory carrying `pack.json` is one pack. Any other directory is a packs roo
 
 `lint-packs` is the gate for the pack itself: it checks the manifest grammar, the entry contract, and that every code the pack names is one it declares. A pack that passes here can still be refused by a tree that does not provide its `requires` token - that is a skip by name, not a failure.
 
+`--deep` is where a pack's `armedCoverage` stops being prose. packstruct confirms the declared row ships inside the pack and never runs it - *runs are the host's business* - so the host runs it: `node <row>`, exit 0 or a refusal. Two shapes that used to pass are refused now, and both were live in this repo before the walk that found them:
+
+- a row that ships but **points out of the pack** (`test/run.mjs -> /etc/hostname`), which the lexical test accepted because the path is relative, has no `..`, and exists. Containment is resolved now, not read;
+- a row that ships inside and **exits nonzero**, which nothing noticed because nothing ran it. The refusal is `armed-run`, and it quotes the row's own first error line - a stack frame is not a reason.
+
+What the host cannot know is whether the row *arms* anything: a row that exits 0 having asserted nothing is a passing row. That is the honest limit of the declaration, and it is why the gate records the row's output (`ARMED <pack> <row> (exit 0): ...`) instead of a bare tick.
+
 <div class="crosslinks">
 <p><strong>Next:</strong>
 <a href="{{ '/cli' | relative_url }}">the CLI reference</a> ·

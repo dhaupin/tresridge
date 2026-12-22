@@ -23,8 +23,9 @@
 //   - an npm package: '@synmergia/godot-shapes' or 'godot-shapes', resolved from
 //     the nearest node_modules that carries it. If it is not installed the load
 //     REFUSES with the fix named - it never fetches.
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, isAbsolute, join, parse, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { dirname, isAbsolute, join, parse, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const PACK_SCHEMA_VERSION = 1;
@@ -177,6 +178,56 @@ export async function loadPackDir(dir, source) {
     module = loaded.default;
   }
   return { name: spec.name, spec, module, dir, source: source || dir };
+}
+
+// A declared armedCoverage is a CLAIM, and the host is the only side that can
+// honor it: packstruct confirms the file ships inside the pack dir and never
+// runs it (SPEC section 2 - "runs are the host's business"). Two ways the claim
+// can be vacuous that the lexical test misses:
+//   - a symlink inside the pack that resolves outside it (`test/run.mjs ->
+//     /etc/hostname` passes "not absolute, no .., exists"), so the row that
+//     runs is not the pack's own file;
+//   - a row that ships and exits nonzero, which nothing used to notice because
+//     nothing ran it.
+// `armedCoverageProblem` answers the first with the path a reader can check;
+// `runArmedRow` answers the second by running the row the manifest names.
+export function armedCoverageProblem(packDir, rel) {
+  if (typeof rel !== 'string' || !rel) return `names ${JSON.stringify(rel)}, which is not a path`;
+  if (isAbsolute(rel) || rel.split(/[\\/]/).includes('..')) {
+    return `names ${JSON.stringify(rel)}, which is not inside the pack dir`;
+  }
+  const abs = join(packDir, rel);
+  if (!existsSync(abs)) return `names ${JSON.stringify(rel)}, which does not ship inside the pack dir`;
+  let real;
+  let base;
+  try {
+    real = realpathSync(abs);
+    base = realpathSync(packDir);
+  } catch (err) {
+    return `names ${JSON.stringify(rel)}, which cannot be resolved (${err.message})`;
+  }
+  if (real !== base && !real.startsWith(base + sep)) {
+    return `names ${JSON.stringify(rel)}, which resolves outside the pack dir (${real}) - the declared row is not the pack's own`;
+  }
+  return null;
+}
+
+// Run the declared row as a program, exactly as its author documented it
+// ("hand-invocable: node <row>"). Exit 0 is the pass; anything else - a throw, a
+// timeout, a signal - is a row that does not arm.
+export function runArmedRow(packDir, rel, { timeout = 120_000 } = {}) {
+  const abs = resolve(packDir, rel);
+  const r = spawnSync(process.execPath, [abs], { cwd: packDir, encoding: 'utf8', timeout, stdio: ['ignore', 'pipe', 'pipe'] });
+  const ok = r.status === 0;
+  return {
+    ok,
+    status: r.status,
+    signal: r.signal,
+    timedOut: r.error?.code === 'ETIMEDOUT',
+    stdout: String(r.stdout || ''),
+    stderr: String(r.stderr || ''),
+    error: r.error ? String(r.error.message) : null,
+  };
 }
 
 // The checks a loaded pack exposes, as rules the lint can run. The `check`
