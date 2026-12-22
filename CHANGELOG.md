@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format is based on
 
 The wall walk: every CLI surface exercised as a program, and the four places where a run could come back clean without having judged what it was asked to judge.
 
+### Fixed: a read cannot block, and a write cannot leave the tree
+
+- **A FIFO where a record belongs hung the run with no output.** `zones/x.tres` as a pipe made `readFileSync` wait for a writer that never came: `lint` printed nothing and never returned, so CI hung with no failing line to read. A character device (`/dev/zero`) did the same with memory. Both are now `unparseable-record` findings that name the kind (`is a fifo, not a regular file - a record is a file the tree carries`).
+- **A record could be a link out of the tree.** `zones/zn_x.tres -> /tmp/secret.tres` was counted as a record, so the tree carried data it does not have. It is `unparseable-record` now, with the link named; a link that resolves inside the tree is still a record.
+- **`graph --out` wrote through a symlink.** `--out out/g.json` with `out/g.json -> /tmp/x` created `/tmp/x` and reported the draft written. The draft is refused as `graph-out-overwrites` when the out path is a link or not a regular file.
+- **A FIFO declaration blocked every verb that reads the contract.** `relations.json` as a pipe hung `lint` before it printed anything; it is `declaration-unparseable` now.
+
 ### Fixed: an empty flag value is an unset variable, not a request
 
 - `--decl ""`, `--rules ""` and `--reader ""` were read as "not given", so the run continued against the default declaration and printed a verdict over a file nobody named. `--packs ""` already refused; the rest do now, with the reason spelled out: `--decl needs a value, and "" is not one - an empty value is an unset variable, not a request`.

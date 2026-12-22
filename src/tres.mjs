@@ -1,9 +1,37 @@
 // The .tres tree reader: walk a record tree into families and records.
 // Host-neutral: it knows nothing about any particular game's vocabulary.
 
-import { readFileSync, readdirSync, statSync, lstatSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, lstatSync, realpathSync } from 'node:fs';
 import { getHeapStatistics } from 'node:v8';
 import { join, basename, relative, dirname, isAbsolute, resolve } from 'node:path';
+
+/**
+ * Why a path the walk named is not a record the tree carries, or `null` when it
+ * is one. Two shapes read as records and are neither:
+ *
+ * - a FIFO, socket or device. `readFileSync` on a FIFO blocks forever - a tree
+ *   holding `zones/x.tres` as a pipe hung `lint` with no output at all - and a
+ *   character device (`/dev/zero`) does the same with memory. Neither is a file
+ *   a tree can carry, so neither is a record.
+ * - a symlink that resolves outside the root. The record would be a file the
+ *   tree does not have, which is the same lie a URL as a proof is.
+ *
+ * A dangling symlink is NOT this case: `stat` fails, the existing dangling path
+ * judges it as unparseable, and the finding names the record the tree really has.
+ */
+function irregularReason(file, root) {
+  let st;
+  try { st = statSync(file); } catch { return null; }
+  if (!st.isFile()) {
+    const kind = st.isFIFO() ? 'fifo' : st.isSocket() ? 'socket' : st.isCharacterDevice() ? 'character device' : st.isBlockDevice() ? 'block device' : st.isDirectory() ? 'directory' : 'not a regular file';
+    return `is a ${kind}, not a regular file - a record is a file the tree carries`;
+  }
+  try {
+    const rel = relative(realpathSync(root), realpathSync(file));
+    if (rel.startsWith('..') || isAbsolute(rel)) return 'is a link out of the tree - a record is a file the tree carries';
+  } catch { /* an unreadable link is judged by the reader that follows it */ }
+  return null;
+}
 
 /** Walk `root` and return every `.tres` file path, recursively. */
 export function walkTres(root) {
@@ -429,7 +457,17 @@ export function readTree(root, opts = {}) {
     const rel = relative(root, file).split('\\').join('/');
     const family = rel.split('/')[0];
     let parsed;
-    try {
+    const irregular = irregularReason(file, root);
+    if (irregular) {
+      parsed = {
+        id: basename(file).replace(/\.[^./]+$/, ''),
+        idDeclared: false,
+        scriptClass: '',
+        fields: new Map(),
+        nested: new Map(),
+        unparseable: `${rel} ${irregular}`,
+      };
+    } else try {
       parsed = reader.parse(file);
     } catch (err) {
       // A reader that throws is not a clean run: the record is unreadable, which is

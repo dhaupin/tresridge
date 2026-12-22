@@ -9,7 +9,7 @@
 // Nothing here is mocked. Every case materializes real bytes in a temp dir and runs
 // the real CLI over them.
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, symlinkSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -72,6 +72,10 @@ function check(label, cond, detail = '') {
 function expectCode(label, got, want) {
   check(label, got.code === want, `exit ${got.code}, want ${want} (err: ${got.err.trim().split('\n')[0] || '-'})`);
 }
+
+// A FIFO is how this battery proves a read cannot block; Windows has none.
+const mkfifo = (p) => execFileSync('mkfifo', [p]);
+const hasFifo = process.platform !== 'win32';
 
 const dirs = [];
 const make = (files) => { const d = tree(files); dirs.push(d); return d; };
@@ -1391,6 +1395,55 @@ export const reader = {
     expectCode('a JSON tree reads with its declaration inside it', r, 0);
     check('the declaration is not counted as a record', /1 records/.test(r.out), r.out.trim());
     check('the declaration is not refused as a family', !/not-a-tree-root/.test(r.err + r.out), (r.err || r.out).trim());
+  }
+
+  // -- a record is a file the tree carries ------------------------------------
+  // A FIFO where a record belongs made `readFileSync` block forever: `lint` printed
+  // nothing and never returned. A symlink out of the tree made the tree carry a
+  // record it does not have. Both are findings that name the reason now, and the
+  // spawn carries a timeout so a regression fails the battery instead of hanging it.
+  if (hasFifo) {
+    const d = make({ ...CLEAN, 'zones/zn_fifo.tres': '' });
+    rmSync(join(d, 'zones', 'zn_fifo.tres'));
+    mkfifo(join(d, 'zones', 'zn_fifo.tres'));
+    const r = spawnSync(process.execPath, [CLI, 'lint', d], { encoding: 'utf8', timeout: 20000 });
+    check('a FIFO record does not hang the run', r.status !== null && r.signal === null, `signal ${r.signal}, status ${r.status}`);
+    expectCode('a FIFO record is a finding, not a hang', { code: r.status, err: r.stderr || '' }, 1);
+    check('the FIFO finding says it is not a regular file', /unparseable-record.*fifo, not a regular file/.test(r.stdout || ''), (r.stdout || '').trim().split('\n')[0]);
+  }
+  {
+    const d = make(CLEAN);
+    const outside = join(d, '..', `tres-outside-${process.pid}.tres`);
+    writeFileSync(outside, 'script_class="ZoneData"\nid = "zn_outside"\n');
+    symlinkSync(outside, join(d, 'zones', 'zn_outside.tres'));
+    const r = cli(['lint', d]);
+    expectCode('a record that links out of the tree is a finding', r, 1);
+    check('the link finding says the tree does not carry it', /link out of the tree/.test(r.out), r.out.trim().split('\n')[0]);
+    rmSync(outside, { force: true });
+  }
+  {
+    const d = make({ ...CLEAN, 'zones/zn_real.tres': 'script_class="ZoneData"\nid = "zn_real"\n' });
+    symlinkSync(join(d, 'zones', 'zn_real.tres'), join(d, 'zones', 'zn_alias.tres'));
+    const r = cli(['lint', d]);
+    check('a link that stays inside the tree is still a record', r.code === 1 && !/link out of the tree/.test(r.out), r.out.trim().split('\n')[0]);
+  }
+  if (hasFifo) {
+    const d = make(CLEAN);
+    rmSync(join(d, 'relations.json'));
+    mkfifo(join(d, 'relations.json'));
+    const r = spawnSync(process.execPath, [CLI, 'lint', d], { encoding: 'utf8', timeout: 20000 });
+    check('a FIFO declaration does not hang the run', r.status !== null && r.signal === null, `signal ${r.signal}`);
+    expectCode('a FIFO declaration is refused', { code: r.status, err: r.stderr || '' }, 2);
+    check('the declaration refusal says it is not a regular file', /declaration .* is not a regular file/.test(r.stderr || ''), (r.stderr || '').trim());
+  }
+  {
+    const d = make(CLEAN);
+    const target = join(d, '..', `graph-target-${process.pid}.json`);
+    symlinkSync(target, join(d, 'draft.json'));
+    const r = cli(['graph', d, '--out', join(d, 'draft.json')]);
+    expectCode('graph refuses to write a draft through a symlink', r, 2);
+    check('the draft refusal names the link', /is a symlink - a draft is written to a file/.test(r.err), r.err.trim());
+    check('nothing was written through the link', !existsSync(target), target);
   }
 
 } finally {
