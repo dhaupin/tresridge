@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: the SPEC's usage-code list was missing two codes the tool emits
+
+`docs/cli.md` carries a refusal table, and a gate compares it against the codes `bin/cli.mjs` can emit, so that table is complete. SPEC section 8 carries the same list as prose, and nothing compared it. It was missing `packs-invalid` (`--packs` names a file, or a `pack.json` that cannot be read) and `graph-out-overwrites` (`--out` names a file that differs from the draft). A host implementing against the SPEC would have met two codes its contract did not name.
+
+Both are in the list now, and the docs-table gate compares the SPEC sentence the same way: every exit-2 code the CLI emits is named there, and the sentence invents none. Proved by deleting `packs-invalid` from the sentence (the check names it) and by adding a code the tool cannot emit (the other check names it).
+
 ### Fixed: `doctor` said "needs declaring" about a field it had just counted as declared
 
 Inference names an edge from the FIELD name (`home_zone_id` -> `zones`). A declaration may name an edge inference cannot (`owner_id` -> `npcs`), and that field sat in `residue.undeclared` forever. `doctor` printed it as a need while counting the same edge under `declared edges`:

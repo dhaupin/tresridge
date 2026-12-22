@@ -355,6 +355,26 @@ try {
     const invented = [...documented].filter((c) => !emitted.has(c));
     check('every refusal code the CLI emits is documented', missing.length === 0, `undocumented: ${missing.join(', ')}`);
     check('the docs invent no refusal code', invented.length === 0, `not emitted: ${invented.join(', ')}`);
+
+    // The SPEC section 8 list is the contract a host implements against, and it
+    // drifted from the docs table: `packs-invalid` and `graph-out-overwrites` were
+    // emitted, documented in docs/cli.md, and absent from the list a host reads.
+    // Same rule as the table, against the sentence that enumerates the class.
+    const specSrc = fs.readFileSync(new URL('../spec/SPEC.md', import.meta.url), 'utf8');
+    const at = specSrc.indexOf('code naming the class:');
+    const sentence = at < 0 ? '' : specSrc.slice(at, specSrc.indexOf('A declaration that parses', at));
+    const inSpec = new Set([...sentence.matchAll(/`([a-z][a-z-]+)`/g)].map((m) => m[1]));
+    // "usage code" is the exit-2 class the table names, so the table decides which
+    // emitted codes the sentence must carry (a `declaration-invalid` exits 1 and is
+    // described in its own sentence).
+    const exitTwo = new Set([...docSrc.matchAll(/^\| `([a-z-]+)` \| 2 \|/gm)].map((m) => m[1]));
+    const usage = [...emitted].filter((c) => exitTwo.has(c));
+    check('the SPEC lists every usage code the CLI emits',
+      sentence.length > 0 && usage.every((c) => inSpec.has(c)),
+      `absent from SPEC: ${usage.filter((c) => !inSpec.has(c)).join(', ')}`);
+    check('the SPEC invents no usage code',
+      [...inSpec].every((c) => usage.includes(c)),
+      `not emitted: ${[...inSpec].filter((c) => !usage.includes(c)).join(', ')}`);
   }
 
   // An unknown flag was ignored: the run completed clean against the default
