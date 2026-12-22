@@ -409,3 +409,23 @@ on the count.
 - **Round 6: the refusal vocabulary was undocumented.** `docs/cli.md` named three refusal codes; the CLI emits sixteen. The table now lists all of them, each earned by a live probe, and a check compares the table against `bin/cli.mjs` in both directions (253 checks). Three of my own first-draft rows were wrong - `unknown-command` documented as `usage`, `pack-empty` described as an empty directory, `graph-out-overwrites` described as unconditional - and the new check is what said so.
 - **Round 7: the documented packs example failed on this repo's own layout.** `--packs ./packs` armed zero packs (the grouping dir `public` was recorded as not-a-pack) and `lint-packs ./packs` exited 1 with "public [manifest]: no parseable pack.json". The loader descends grouping dirs now, names one that leads nowhere, and both documented commands work. 257 CLI checks.
 - Battery: `check:tool` clean - 257 CLI checks, 102 type checks, 34 conformance cases agree, matrix, packs, readers, vocabulary and docs gates all green; `coreforge build` PASS (HEAD + SHIPPED).
+
+## Content round - why, what and how are one file with two surfaces
+
+- `pages/Why.jsx` and `pages/What.jsx` carried their own prose beside `docs/why.md` / `docs/what.md`. `web/src/shared/{why,what,how}.md` is the only copy now: the pages render it through `components/Markdown.jsx`, `coreforge sync` projects it into `docs/`. The hero (eyebrow, headline, lede, CTAs) stays the page's own, from the route meta.
+- New page: `/how` - *How a tree gets checked*. Five steps, the kind table, the exit-code table a pipeline branches on. In the site nav, `site.config.js`, the route table, the sitemap and `docs/_data/nav.yml`.
+- The earlier note here ("the shared seams are a shape choice, not a gap") was wrong about the copy: the prose was duplicated, and the duplication had already drifted. The seams are adopted now.
+
+## The defects the round turned up
+
+- **A markdown table rendered as pipes.** `components/markdown.js` was the older copy with no table support, so the field list and the exit-code table shipped as raw `| a | b |` on the landing while kramdown rendered them in the docs. The table subset is ported.
+- **Liquid survived the projection.** The docs prose used `{{ '/start' | relative_url }}`; baked into a landing page that is literal text. The shipped gate caught it (4 placeholders in each of two pages). Markdown links now.
+
+## The battery that keeps it honest
+
+- `test/content.mjs` (48 checks, `[10/10]` in `npm test`): each shared file projects byte-identically into its docs page (body and title), no Liquid in shared prose, the renderer turns tables into tables (no separator row left as text, inline code in a cell, one `<tr>` per row), every route in `site.config.js` has a page component and every page component is routed, every shared page is in the docs nav.
+- Mutation-tested: editing a docs page instead of regenerating it fails one check; removing the renderer's table branch fails four.
+
+## Session close
+
+PR #107 merged to `staging`, promoted to `main` (7341bc1). `npm test` 10/10, `build` PASS (11 baked pages, `SHIPPED: PASS`), `sync:check` PASS, `coreforge doctor` PASS, `coreforge update --check` 1.10.3 up to date. Nothing tagged, by instruction.
