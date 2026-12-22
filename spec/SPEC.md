@@ -199,7 +199,8 @@ code naming the class: `usage`, `unknown-command`, `tree-not-found`, `declaratio
 `violations[]` row, because `violations` means findings about records.
 
 `doctor --json` emits the summary as data (`{ families, records, edgesInferred, needsDeclaring,
-declaration: { path, edges }, violations, warnings }`) for the same reason `lint --json` exists:
+probableDeclaring, declaration: { path, edges }, violations, warnings }`) for the same reason
+`lint --json` exists:
 a host embeds the verdict, and prose is not an interface.
 
 ## 9. Lifecycle norms, baselines, and enforcement

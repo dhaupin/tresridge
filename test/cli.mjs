@@ -1582,6 +1582,31 @@ export const reader = {
     check('the run stays clean', /0 violation\(s\)/.test(r.out), r.out.trim());
   }
 
+  // -- the SPEC's key list is the object the verb emits ------------------------
+  {
+    const d = make(CLEAN);
+    const spec = readFileSync(join(ROOT, 'spec', 'SPEC.md'), 'utf8');
+    const cases = [
+      ['lint', ['lint', d, '--json'], ['schemaVersion', 'families', 'records', 'edges', 'violations', 'warnings']],
+      ['doctor', ['doctor', d, '--json'], ['families', 'records', 'edgesInferred', 'needsDeclaring', 'probableDeclaring', 'declaration', 'violations', 'warnings']],
+    ];
+    for (const [verb, args, documented] of cases) {
+      const r = cli(args);
+      const body = JSON.parse(r.out);
+      const keys = Object.keys(body).sort();
+      // A key added to the object and not to the SPEC is a field a host discovers
+      // by reading a payload, and a key the SPEC promises but the tool stopped
+      // emitting is a host that reads `undefined` and calls it clean. Both are
+      // caught here, in one place, because the SPEC is the enumeration.
+      check(`${verb} --json carries exactly the documented keys`,
+        JSON.stringify(keys) === JSON.stringify([...documented].sort()), keys.join(','));
+      for (const k of documented) check(`SPEC names the ${verb} key \`${k}\``, spec.includes(k), k);
+    }
+    const doc = JSON.parse(cli(['doctor', d, '--json']).out);
+    check('the declaration summary names its path and its edge count',
+      typeof doc.declaration.path === 'string' && typeof doc.declaration.edges === 'number', JSON.stringify(doc.declaration));
+  }
+
   // -- a mistyped verb is one refusal, however it is spelled -------------------
   {
     const d = make(CLEAN);
