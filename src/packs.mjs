@@ -23,7 +23,7 @@
 //   - an npm package: '@synmergia/godot-shapes' or 'godot-shapes', resolved from
 //     the nearest node_modules that carries it. If it is not installed the load
 //     REFUSES with the fix named - it never fetches.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, parse, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -132,6 +132,23 @@ export function isRelevant(packSpec, root = {}) {
   return { relevant: true };
 }
 
+/**
+ * A manifest, vocabulary or pack entry is a file. `readFileSync` on a FIFO waits
+ * for a writer that never comes, so a `pack.json` that is a pipe hung the run
+ * before it printed anything; a device does the same with memory. The check is
+ * one `stat`, and the refusal is the same one a missing manifest gets.
+ */
+function readPackFile(path) {
+  let st;
+  try { st = statSync(path); } catch (err) { throw err; }
+  if (!st.isFile()) {
+    const err = new Error('is not a regular file - a pack manifest, vocabulary or entry is a file the pack carries');
+    err.code = 'ENOTFILE';
+    throw err;
+  }
+  return readFileSync(path, 'utf8');
+}
+
 // Load one pack dir: read + validate the manifest, import the entry, unwrap a
 // default export. `source` labels the refusal (a path or npm spec).
 export async function loadPackDir(dir, source) {
@@ -139,7 +156,7 @@ export async function loadPackDir(dir, source) {
   const manifestPath = join(dir, 'pack.json');
   let spec;
   try {
-    spec = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    spec = JSON.parse(readPackFile(manifestPath));
   } catch (err) {
     throw new Error(`pack ${source || dirName}: no parseable pack.json (${err.message})`);
   }
@@ -218,7 +235,7 @@ export function vocabularyOf(pack) {
   if (!existsSync(path)) throw new Error(`pack ${pack.name}: vocabulary file "${rel}" does not exist in the pack dir`);
   let parsed;
   try {
-    parsed = JSON.parse(readFileSync(path, 'utf8'));
+    parsed = JSON.parse(readPackFile(path));
   } catch (err) {
     throw new Error(`pack ${pack.name}: vocabulary "${rel}" does not parse (${err.message})`);
   }
@@ -253,14 +270,18 @@ export async function collectPacks({ root, specs = [], cwd = process.cwd(), runR
     const manifestPath = join(dir, 'pack.json');
     let spec;
     try {
-      spec = JSON.parse(readFileSync(manifestPath, 'utf8'));
+      spec = JSON.parse(readPackFile(manifestPath));
     } catch (err) {
       // A scanned root may hold a grouping directory (`packs/public/<pack>` is the
-      // layout both hosts use), so a child without a manifest is not a pack and is
-      // not an error. A directory the host NAMED has to be a pack: a typo must not
-      // read as "no packs, nothing to do".
-      if (!source) { notPacks.push({ dir, name: dirName, reason: err.message }); continue; }
-      throw new Error(`pack ${source}: no parseable pack.json (${err.message})`);
+      // layout both hosts use), so a child WITHOUT a manifest is not a pack and is
+      // not an error. Only a missing manifest earns that allowance: the discovery
+      // walk names a child because it holds a pack.json, so a manifest that exists
+      // and cannot be read - a pipe, a corrupt file - was a pack the run then did
+      // not load, reported as "no pack.json in p1" and exited clean. A directory
+      // the host NAMED has to be a pack either way: a typo must not read as "no
+      // packs, nothing to do".
+      if (err.code === 'ENOENT') { notPacks.push({ dir, name: dirName, reason: 'no pack.json' }); continue; }
+      throw new Error(`pack ${source || dir}: pack.json is not readable (${err.message})`);
     }
     validateManifest(spec, dirName, source);
     const relevance = isRelevant(spec, runRoot);

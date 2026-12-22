@@ -1446,6 +1446,67 @@ export const reader = {
     check('nothing was written through the link', !existsSync(target), target);
   }
 
+  // -- a pack that cannot be read is not "no pack here" ----------------------
+  if (hasFifo) {
+    const d = make(CLEAN);
+    mkdirSync(join(d, 'packs', 'p1'), { recursive: true });
+    mkfifo(join(d, 'packs', 'p1', 'pack.json'));
+    const r = spawnSync(process.execPath, [CLI, 'lint', d, '--packs', join(d, 'packs')], { encoding: 'utf8', timeout: 20000 });
+    check('a FIFO pack.json does not hang the run', r.status !== null && r.signal === null, `signal ${r.signal}`);
+    expectCode('a FIFO pack.json is refused, not skipped', { code: r.status, err: r.stderr || '' }, 2);
+    check('the pack refusal says the manifest is not readable', /pack\.json is not readable .*not a regular file/.test(r.stderr || ''), (r.stderr || '').trim());
+  }
+  {
+    const d = make(CLEAN);
+    mkdirSync(join(d, 'packs', 'p1'), { recursive: true });
+    writeFileSync(join(d, 'packs', 'p1', 'pack.json'), '{ not json');
+    const r = cli(['lint', d, '--packs', join(d, 'packs')]);
+    expectCode('a corrupt pack.json under a scanned root is refused, not skipped', r, 2);
+    check('the corrupt refusal names the file', /pack\.json is not readable/.test(r.err), r.err.trim());
+  }
+  {
+    const d = make(CLEAN);
+    mkdirSync(join(d, 'packs', 'group'), { recursive: true });
+    const r = cli(['lint', d, '--packs', join(d, 'packs')]);
+    expectCode('a grouping directory with no manifest is still fine', r, 0);
+    check('the grouping directory is named, not silently ignored', /none loaded - no pack\.json in group/.test(r.out), r.out.trim().split('\n')[1] || r.out.trim());
+  }
+
+  // -- a stem named like an Object member is unmapped, not unresolved ---------
+  {
+    const d = make({
+      'relations.json': JSON.stringify({
+        schemaVersion: 1,
+        families: [{ key: 'books', schema: 'BookData', idPrefix: '' }, { key: 'skills', schema: 'SkillData', idPrefix: '' }],
+        virtualFamilies: { skills: 'skills' },
+        edges: [{ family: 'books', field: 'item_id', target: 'virtual', kind: 'virtual', pattern: '<skills>_<toString>' }],
+      }),
+      'books/bk_1.tres': 'script_class="BookData"\nid = "bk_1"\nitem_id = "fire_anything"\n',
+      'skills/fire.tres': 'script_class="SkillData"\nid = "fire"\n',
+    });
+    // `<toString>` is not in virtualFamilies, so it is "nothing to check" - the
+    // documented rule for an unmapped stem. A plain lookup found the inherited
+    // Object.prototype member instead, and the capture was reported dangling.
+    const r = cli(['lint', d]);
+    expectCode('an unmapped stem named like an Object member is not a dangling ref', r, 0);
+    check('the run stays clean', /0 violation\(s\)/.test(r.out), r.out.trim());
+  }
+
+  // -- a link above the draft is still a link --------------------------------
+  if (process.platform !== 'win32') {
+    const d = make(CLEAN);
+    const outside = mkdtempSync(join(tmpdir(), 'tres-outside-'));
+    symlinkSync(outside, join(d, 'outdir'));
+    const r = cli(['graph', d, '--out', join(d, 'outdir', 'g.json')]);
+    expectCode('a symlinked directory above --out is refused', r, 2);
+    check('the refusal names the link', /outdir is a symlink/.test(r.err), r.err.trim());
+    check('nothing is written through it', !existsSync(join(outside, 'g.json')), join(outside, 'g.json'));
+    const m = cli(['graph', d, '--out', join(d, 'nodir', 'g.json')]);
+    expectCode('a missing output directory is refused', m, 2);
+    check('the missing directory is named, not a raw ENOENT', /nodir is not a directory/.test(m.err), m.err.trim());
+    rmSync(outside, { recursive: true, force: true });
+  }
+
 } finally {
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
 }

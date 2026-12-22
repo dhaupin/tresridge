@@ -8,6 +8,20 @@ All notable changes to this project are documented here. The format is based on
 
 The wall walk: every CLI surface exercised as a program, and the four places where a run could come back clean without having judged what it was asked to judge.
 
+### Fixed: a link above the draft is still a link
+
+`graph --out` refused a symlink at the file itself, and wrote straight through one at any directory above it: `--out outdir/g.json` with `outdir -> /tmp/x` created `/tmp/x/g.json` and reported the draft written. Every component of the path is walked now and the first link is named. A `--out` whose directory does not exist says so (`... is not a directory - a draft is written into a directory that exists`) instead of printing a raw `ENOENT` from inside `open`.
+
+### Fixed: a stem named like an Object member was read as mapped
+
+`virtualFamilies` is a plain object, so `stemsResolve` asking for `<toString>` found the inherited `Object.prototype.toString` instead of nothing, took it as a declared mapping, and looked the capture up in a family that does not exist. The result was a `dangling-ref` on a value that was fine - `pattern: "<skills>_<toString>"` against `fire_anything` failed with `"fire_anything" does not match or its stems do not resolve` while `<skills>` resolved and `<toString>` was simply unmapped, which the spec says is nothing to check. `Object.hasOwn` decides now.
+
+### Fixed: a pack that cannot be read is not "no pack here"
+
+A scanned packs root tolerated any child whose `pack.json` failed to load, on the theory that the child is a grouping directory. Discovery only names a child *because* it holds a manifest, so that tolerance covered a manifest that exists and cannot be read: a `pack.json` that was a pipe hung the run (a FIFO read waits forever), and a corrupt one printed `packs: none loaded - no pack.json in p1` and exited 0 - a green check with the host's pack never armed.
+
+Only a missing manifest earns the grouping-directory allowance now. A `pack.json` that is a pipe, a device, or unparseable JSON is `packs-invalid`, naming the file: `pack .../packs/p1: pack.json is not readable (...)`.
+
 ### Fixed: a read cannot block, and a write cannot leave the tree
 
 - **A FIFO where a record belongs hung the run with no output.** `zones/x.tres` as a pipe made `readFileSync` wait for a writer that never came: `lint` printed nothing and never returned, so CI hung with no failing line to read. A character device (`/dev/zero`) did the same with memory. Both are now `unparseable-record` findings that name the kind (`is a fifo, not a regular file - a record is a file the tree carries`).
