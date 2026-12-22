@@ -85,6 +85,15 @@ export default function Status() {
               </p>
             </div>
             <div className="card">
+              <h3><span className="glyph">&#9679;</span>the ok column</h3>
+              <p>
+                Each file carries one boolean, true only when every row it serves is PASS. It
+                has a column of its own, read as the member wrote it: a member whose legs all
+                read PASS can still say false, and a file that carries no boolean reads
+                &quot;not stated&quot; - never a guessed true.
+              </p>
+            </div>
+            <div className="card">
               <h3><span className="glyph">&#9679;</span>one bad sibling</h3>
               <p>
                 A member not serving the dialect yet renders its own honest &quot;not
