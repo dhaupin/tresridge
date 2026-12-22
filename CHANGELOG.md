@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: two suites nothing ran
+
+`test/hardening.mjs` (38 checks) and `test/cycle-memo.mjs` (8) were in the tree and no lane ran either: not `test/battery.mjs`, not a package script, not a workflow. Both pass, so nothing was red - they simply never executed, and the hardening suite is the one that guards the silent-pass class this tool exists to refuse. `npm test` runs 13 steps now, the two suites among them.
+
+`scripts/check-test-reach.mjs` is the gate that would have caught it: every suite under `test/` must be named by `test/battery.mjs` or a package.json script, or say `test-reach: allow` in its own header. coreforge's TEST REACH gate reads `*.test.*` and `test_*.py`, so this repo's `test/<name>.mjs` naming was invisible to it - one of nine suites was in its census.
+
 ### Added: a hand-kept refusal table is gated like the generated one
 
 `docs/recipes.md` opens a section with "The four refusals you meet first" and lists them in a table. That table was a second copy of the vocabulary with no judge: a code the tool cannot emit sat in it, and the row count could disagree with the heading, while every gate stayed green - the generated page in `docs/refusals.md` was checked, the hand-kept table beside it was not. `scripts/check-docs.mjs` now reads every docs table whose first column is `Refusal` or `Code`, refuses a name that `spec/refusals.json` does not carry, and refuses a heading that counts its rows in words and gets the number wrong.
