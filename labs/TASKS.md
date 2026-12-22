@@ -476,3 +476,9 @@ PR #107 merged to `staging`, promoted to `main` (7341bc1). `npm test` 10/10, `bu
 - Both are refused now, as `unknown-rule` (the code the vocabulary already assigns to a baseline that carries something the matcher cannot honour). A clockless row must carry `MIGRATION-NOTE` in its `reason`; an `expires` must parse. `spec/refusals.json`'s `unknown-rule` detail widened to say so, and the SPEC table + docs table are generated from it, so the two cannot drift.
 - Also fixed in the same function: the expired/unmatched bookkeeping compared *reason strings* (`e.detail.endsWith(b.reason)`) with a tautological record test, so two rows sharing a reason hid the unmatched one behind the expired one's note. Rows are tracked by identity now.
 - Battery: three new matrix rows (`baseline-no-clock`, `baseline-bad-clock`, `baseline-note-no-clock`) - 37 rows honest, 37 conformance cases agree - and eight CLI checks. Mutation-checked: with `src/rules.mjs` stashed, five of the new checks fail (including the twin-row one); restored, 299 honest.
+
+## Session: the BOM that read as garbage
+
+- Walking odd record bytes: CRLF was tolerated, a BOM was not. `unparseableText`'s field-line test and the `^id = ...` match both failed on a leading `U+FEFF`, so a record whose bytes parse fine was reported `unparseable-record`. The JSON reader failed the same way from the other side - `JSON.parse` rejects a BOM - so a BOM'd `.json` record came back `unparseable`.
+- Both readers strip one leading `U+FEFF` now (`parseTres`, the exported `unparseableText`, `parseJson`). It is an encoding artefact, not a defect, and refusing it was inconsistent with the CRLF tolerance beside it.
+- Four checks in `test/hardening.mjs` (38 honest). Mutation-checked: with the two sources reverted, two fail. The dangling-ref case proves the strip does not stop the judgment.
