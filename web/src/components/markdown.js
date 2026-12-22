@@ -4,11 +4,17 @@
  * A page that appears on both halves lives once, as `web/src/shared/<name>.md`:
  * the landing renders it through Markdown.jsx and `coreforge sync` projects the same file into
  * the docs lane. The subset is deliberately small (headings, paragraphs, lists,
- * fenced code, quotes, inline code/bold/italic/links) because the docs lane has
- * no React: anything richer than this could not survive the projection.
+ * fenced code, quotes, tables, inline code/bold/italic/links) because the docs
+ * lane has no React: anything richer than this could not survive the projection.
+ * Tables are in the subset because the field and exit-code lists are tables in
+ * both lanes, and kramdown renders the same source.
  */
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }
+// A table is a row with pipes, then a separator row of dashes and pipes.
+const TABLE_SEP = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/
+const cells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim())
+
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ESC[c])
 
 /** Split the leading `---` fence from the body; the projection reads it too. */
@@ -72,6 +78,18 @@ export function renderMarkdown(source) {
         list = kind
       }
       out.push(`<li>${inline(item[1])}</li>`)
+      continue
+    }
+    if (line.includes('|') && TABLE_SEP.test(lines[i + 1] || '')) {
+      flushPara()
+      closeList()
+      const head = cells(line)
+      const rows = []
+      for (i += 2; i < lines.length && lines[i].includes('|') && lines[i].trim(); i++) rows.push(cells(lines[i]))
+      i--
+      const th = head.map((c) => `<th>${inline(c)}</th>`).join('')
+      const tb = rows.map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')
+      out.push(`<div class="table-scroll"><table><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table></div>`)
       continue
     }
     if (!line.trim()) {

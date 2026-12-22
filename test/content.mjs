@@ -1,0 +1,79 @@
+// The site content battery: the shared prose, the projection into the docs
+// lane, and the renderer both surfaces depend on.
+//
+// These are the claims that no other gate judges: `sync:check` compares the
+// projection but not whether the renderer can render what it projects, and the
+// build refuses a Liquid placeholder but not a table that fell back to pipes.
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { renderMarkdown, parseFrontmatter } from '../web/src/components/markdown.js';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const read = (p) => readFileSync(join(ROOT, p), 'utf8');
+let checks = 0;
+const fail = [];
+
+const check = (name, ok, detail = '') => {
+  checks++;
+  if (!ok) fail.push(`${name}${detail ? ` - ${detail}` : ''}`);
+};
+
+const PAGES = ['why', 'what', 'how'];
+
+// -- the shared files are the only copy, and the docs lane is their projection
+for (const page of PAGES) {
+  const shared = read(`web/src/shared/${page}.md`);
+  const docs = read(`docs/${page}.md`);
+  const { data: meta, body } = parseFrontmatter(shared);
+  check(`${page}: the shared file has a title`, !!meta.title, page);
+  check(`${page}: the shared file has a description`, !!meta.description, page);
+  check(`${page}: docs names the shared file as its source`, docs.includes(`from web/src/shared/${page}.md`), page);
+  check(`${page}: the docs body is the shared body`, docs.includes(body.trim()), `docs/${page}.md`);
+  check(`${page}: the docs title is the shared title`, docs.includes(`title: ${meta.title}`), `docs/${page}.md`);
+}
+
+// -- no Liquid survives the projection: the landing cannot render it, and the
+// shipped gate only catches the ones that reach a baked page.
+for (const page of PAGES) {
+  const shared = read(`web/src/shared/${page}.md`);
+  check(`${page}: no Liquid in shared prose`, !/\{\{|\{%/.test(shared), page);
+}
+
+// -- the renderer carries the subset the prose uses
+const tableSource = read('web/src/shared/what.md');
+const tableHtml = renderMarkdown(tableSource);
+check('a table in shared prose renders as a table', tableHtml.includes('<table>'), 'web/src/shared/what.md');
+check('no separator row survives as text', !/\|\s*---/.test(tableHtml), 'web/src/shared/what.md');
+
+const howHtml = renderMarkdown(read('web/src/shared/how.md'));
+check('the how page renders its tables', (howHtml.match(/<table>/g) || []).length >= 2, 'web/src/shared/how.md');
+
+const nested = renderMarkdown('| a | b |\n| --- | --- |\n| `x` | y |\n');
+check('a cell renders inline code', nested.includes('<code>x</code>'), nested);
+check('a table row is one row', (nested.match(/<tr>/g) || []).length === 2, nested);
+
+// -- every route in the config has a page component, and every page is routed
+const config = read('site.config.js');
+const routes = read('web/src/pages/routes.jsx');
+const paths = [...config.matchAll(/path:\s*'(\/[a-z-]*)'/g)].map((m) => m[1]);
+const routed = new Set([...routes.matchAll(/path:\s*'([^']+)'/g)].map((m) => m[1]));
+for (const path of paths) check(`route ${path} has a page component`, routed.has(path), 'web/src/pages/routes.jsx');
+const pages = readdirSync(join(ROOT, 'web/src/pages')).filter((f) => f.endsWith('.jsx') && !['layout.jsx', 'shell.jsx', 'routes.jsx'].includes(f));
+for (const file of pages) {
+  const name = file.replace('.jsx', '');
+  const path = name === 'Home' ? '/' : `/${name.toLowerCase()}`;
+  const known = path === '/notfound' || paths.includes(path);
+  check(`${file} is reachable from the route table`, known, path);
+}
+
+// -- every shared page is in the docs nav, or it is an orphan in the docs lane
+const docsNav = read('docs/_data/nav.yml');
+for (const page of PAGES) check(`${page} is listed in the docs nav`, docsNav.includes(`/tresridge/${page}/`) || docsNav.includes(`url: /${page}/`), 'docs/_data/nav.yml');
+
+if (fail.length) {
+  console.error(`\n${fail.length} content check(s) failed of ${checks}:`);
+  for (const f of fail) console.error(`  FAIL ${f}`);
+  process.exit(1);
+}
+console.log(`content battery: ${checks} check(s) honest.`);

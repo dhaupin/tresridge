@@ -199,6 +199,12 @@ family membership: the rig is `coreforge`, the tool is ours.
   failure and the adoption path in one screen; the docs carry the contract, the recipes,
   and the vocabulary. Copy that appears on both must agree, so a claim changes in both
   places or in neither.
+- **The long-form pages are one file, two surfaces.** `web/src/shared/{why,what,how}.md`
+  is the only copy of that prose: the landing pages render it and `coreforge sync`
+  projects it into `docs/{why,what,how}.md`. Edit the shared file and run `npm run sync`;
+  an edit to a generated docs page is drift, and `sync:check` refuses it. The hero copy
+  on each landing page (headline, lede, CTA row) is the page's own, taken from the route
+  meta in `site.config.js`.
 - **Links:** in-page links use `/tresridge/<page>/` (the docs baseurl), never a bare
   `/<page>/`; the coreforge link gate refuses the ones that 404.
 

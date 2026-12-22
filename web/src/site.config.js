@@ -89,6 +89,11 @@ const site = {
       "group": "site"
     },
     {
+      "label": "How",
+      "to": "/how",
+      "group": "site"
+    },
+    {
       "label": "Packs",
       "to": "/packs",
       "group": "site"
@@ -286,6 +291,15 @@ const site = {
       "meta": {
         "title": "What | tresridge",
         "description": "A family is a directory, an id is a filename stem, an edge is a field: the five edge kinds, the declaration, and the three commands that gate a tree."
+      }
+    },
+    {
+      "path": "/how",
+      "priority": "0.8",
+      "changefreq": "monthly",
+      "meta": {
+        "title": "How tresridge checks a tree - five steps to a refusal",
+        "description": "Read the tree, take one declaration, resolve five kinds of edge, refuse by name, excuse only on the record. The exit codes a pipeline branches on."
       }
     },
     {
