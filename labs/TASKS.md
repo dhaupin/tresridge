@@ -429,3 +429,9 @@ on the count.
 ## Session close
 
 PR #107 merged to `staging`, promoted to `main` (7341bc1). `npm test` 10/10, `build` PASS (11 baked pages, `SHIPPED: PASS`), `sync:check` PASS, `coreforge doctor` PASS, `coreforge update --check` 1.10.3 up to date. Nothing tagged, by instruction.
+
+## Session: the row that floods the lint
+
+- Walking the new armed row for silent-pass defects turned up a robustness one instead: a row printing 2 MB on a single line was echoed into the terminal whole (the "last three lines" display is one line when the row prints one line), carried into `--json`, and a row past `spawnSync`'s default buffer was refused with `spawnSync /usr/local/bin/node ENOBUFS` and `(exit null)` - the buffer talking, not the pack.
+- `runArmedRow` now sets an explicit 4 MB buffer, clips what it keeps to 8 KB at each end (with the clipped byte count), and reports `printed more than its 4 MB output buffer`. `ARMED` carries the row's real output size and the clip, echoed lines are cut at 160 characters, and a run that did not exit says so.
+- Six checks in `test/packs.mjs` hold it: 2 MB passes and is clipped, 6 MB is refused by name, and the host's own output stays under 5 KB in both cases. Mutation-tested: removing the clip and removing the overflow reason each turn the battery red. `npm run check:tool` green (63 pack checks), CI green on both lanes.
