@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: a docs JSON example nobody checked
+
+`docs/cli.md` publishes the refusal object a `--json` call prints, and no gate read it: the snippet could name `{"cod": ..., "hnts": []}` - keys this build never emits - and the whole battery stayed green. A reader writing a parser against that example built on a shape that does not exist.
+
+`scripts/check-docs.mjs` compares every fenced JSON block that publishes a refusal with a refusal this build prints (`lint <missing> --json`): same keys at the same depths, the same `code`, and the exit code the run returned. It also refuses a docs tree that publishes no such example at all, since the contract lives there.
+
 ### Fixed: two suites nothing ran
 
 `test/hardening.mjs` (38 checks) and `test/cycle-memo.mjs` (8) were in the tree and no lane ran either: not `test/battery.mjs`, not a package script, not a workflow. Both pass, so nothing was red - they simply never executed, and the hardening suite is the one that guards the silent-pass class this tool exists to refuse. `npm test` runs 13 steps now, the two suites among them.

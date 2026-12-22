@@ -580,3 +580,9 @@ backstruct was probed for the same shape and did not reproduce it: its stdout is
 
 Why the shell's gate missed it: coreforge's TEST REACH reads `test_*.py` and `*.{test,spec}.*`, so `test/cli.mjs` and its siblings are not test files to it - its census of this repo was one file, `test/ship-from-download.test.cjs`. That is a shell-side gap worth reporting upstream, not something this repo can patch; the repo-side gate is the part it can own.
 
+## Round 42 - the refusal example nobody checked
+
+`docs/cli.md`'s `--json` refusal object is the shape a consumer branches on. Rewriting it to `{"ok": false, "exit": 2, "error": {"cod": ..., "hnts": []}}` passed `npm run check` - all 13 steps. The snippet was prose to every gate.
+
+`scripts/check-docs.mjs` now runs `lint <missing> --json`, takes the object the build actually prints, and requires every docs block that publishes a refusal to match it: the key paths at every depth, the `code`, and the exit status. It refuses an empty answer too (the contract page must publish one). Four mutations, four refusals: `cod` (shape), `exit: 1` (exit), a removed snippet (missing), and the honest tree green.
+
