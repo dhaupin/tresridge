@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added: the docs' counts are gates
+
+Two numbers the docs publish by hand are now compared with the code that decides them. `docs/refusals.md` said "Fifteen named codes" in its frontmatter while the generated table below it came from `spec/refusals.json` - a sixteenth code would regenerate the table and leave the sentence saying fifteen, which is the drift that page exists to refuse. `docs/cli.md` said "ships five verbs" and named them in a table, with nothing comparing either to the dispatch in `bin/cli.mjs`. `scripts/check-docs.mjs` now refuses a frontmatter count that disagrees with the vocabulary, and the battery compares the verbs `bin/cli.mjs` dispatches with the docs that must name them and count them.
+
 ### Changed: a module that fails to load names itself
 
 `--rules` and `--reader` answered a throwing module with `--rules module failed to load: boom`, which leaves a run with two modules unable to say which one broke. Both refusals now name the path the flag resolved to, matching what `--rules module not found: <path>` already did. The battery's two checks require the path rather than accepting the code alone.

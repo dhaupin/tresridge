@@ -142,6 +142,17 @@ for (const rel of targets) {
     else if (swapped === text) { /* current */ }
     else if (WRITE) { writeFileSync(path, swapped); console.log(`  ${rel}: refusal vocabulary rewritten`); }
     else problems.push(`${rel} publishes a vocabulary that disagrees with spec/refusals.json (run \`node scripts/check-docs.mjs --write\`)`);
+
+    // The frontmatter counts the codes in words, and a word is a copy: the table
+    // regenerates from the registry, the sentence does not. Sixteen codes under a
+    // description that says "Fifteen" is the same drift the table had.
+    const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+      'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+    const desc = /^description:\s*"([^"]*)"/m.exec(readFileSync(path, 'utf8'));
+    const said = desc && WORDS.find((w) => new RegExp(`\\b${w}\\b`, 'i').test(desc[1]));
+    const want = WORDS[vocab.codes.length] ?? String(vocab.codes.length);
+    if (!said) problems.push(`${rel} frontmatter description counts no number of codes; it must say "${want}"`);
+    else if (said.toLowerCase() !== want) problems.push(`${rel} frontmatter description says "${said}" and spec/refusals.json carries ${vocab.codes.length}`);
   }
 }
 

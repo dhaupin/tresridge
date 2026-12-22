@@ -560,3 +560,9 @@ backstruct was probed for the same shape and did not reproduce it: its stdout is
 
 `tresridge lint tree --rules /tmp/mods/throws.mjs` answered `rules-invalid: --rules module failed to load: boom at load`. The code and exit were right, but a run with several modules - or a wrapper script that builds the path - cannot tell which one threw, while `rules-not-found` already names its path. Both `--rules` and `--reader` load failures now print the resolved spec, and the two battery checks require the path instead of accepting the code alone.
 
+### The docs' numbers had no judge
+
+`docs/refusals.md` opens with "Fifteen named codes" and then publishes a table generated from `spec/refusals.json`. The table is gated; the sentence was not. Adding a sixteenth code would rewrite the table, leave the description at fifteen, and pass every gate - the same hand-kept second copy the page was built to avoid. `docs/cli.md` had the same shape twice over: "ships five verbs" and a usage table, neither compared with the dispatch in `bin/cli.mjs`.
+
+`scripts/check-docs.mjs` now reads the frontmatter count and compares it with the vocabulary (both directions: a wrong number and a missing one are refused). The battery derives the verb list from `cmd === '<verb>'` in the CLI and requires every verb to appear in `docs/cli.md` and the sentence's count to match. Both were proven by mutation: "Fourteen" fails, "four" fails, a verb with no mention fails.
+
