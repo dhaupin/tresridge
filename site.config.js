@@ -92,10 +92,18 @@ export default {
   },
 
   // --- build lifecycle (the site's engine runs inside tresridge) ----------
+  // 'shell' is the landing rig this file stamps and `update` keeps; 'external'
+  // is an app that brings its own entry, routes and index.html.
+  web: {
+    mode: 'shell',
+  },
+
   build: {
     prebuild: [],
     check: [],
     verify: [],
+    // after the build, before the head/shipped audits
+    postbuild: [],
   },
 
   // --- performance budget (gzip KB) ----------------------------------------

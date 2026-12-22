@@ -515,3 +515,9 @@ PR #107 merged to `staging`, promoted to `main` (7341bc1). `npm test` 10/10, `bu
 - `*` stopped crossing a segment last round; `**` is still `.*`, so `npcs/**/*.tres` needs the slash to stand on and does not match `npcs/a.tres`. Verified against the shipped matcher (seven patterns), written into SPEC section 9 and `docs/refusals.md`, and pinned by two CLI checks so the prose cannot drift from the code. It is a loud shape - the record refuses rather than being excused - so it is a reading problem, not a silent pass.
 - The four fixes landed in sequence, each rebased on the merged main and re-run: BOM (#109), the rule's declared severity (#110), the segment-bounded star (#111), a rule that throws or returns garbage (#112). After all four, `check` is 304 CLI, 94 pack, 46 reader, 40 row, 102 type, 48 content checks; `check --all` 47 gates, 2 skipped.
 - `staging` follows main by the sync job, one push behind - confirmed, not a drift.
+
+## coreforge 1.10.4 - the face in a directory the update will not write
+
+The shell bump landed 1.10.4 here too, and the same hole opened: `@font-face` at `/fonts/inter-var-latin.woff2` with the file copied to `docs/assets/fonts/` only, because `web/public/` is site-owned. This tree's `web/src/styles.css` is modified, so it was staged as a conflict - and its `body` still carried the hand-written `Inter, "SF Pro Text", ...` stack, whose first entry matched nothing the browser had loaded.
+
+Merged by hand: the `@font-face` block, `body { font-family: var(--font-sans) }`, the face plus licence in `web/public/fonts/`, the `web` key and `build.postbuild` in `site.config.js`, and the preload the shell added to `web/index.html` (shell-owned here, so it arrived on its own). `test/content.mjs` gained the asset check - every absolute `url()` in the stylesheets must be a file under `web/public/` - proven to fail with the woff2 moved aside. Battery 49 checks, 39 gates, docs and web builds both carry the face.

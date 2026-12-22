@@ -4,7 +4,7 @@
 // These are the claims that no other gate judges: `sync:check` compares the
 // projection but not whether the renderer can render what it projects, and the
 // build refuses a Liquid placeholder but not a table that fell back to pipes.
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { renderMarkdown, parseFrontmatter } from '../web/src/components/markdown.js';
@@ -70,6 +70,18 @@ for (const file of pages) {
 // -- every shared page is in the docs nav, or it is an orphan in the docs lane
 const docsNav = read('docs/_data/nav.yml');
 for (const page of PAGES) check(`${page} is listed in the docs nav`, docsNav.includes(`/tresridge/${page}/`) || docsNav.includes(`url: /${page}/`), 'docs/_data/nav.yml');
+
+// -- every asset a stylesheet loads by absolute path is a file the build copies
+// coreforge 1.10.4 declares `@font-face` at /fonts/inter-var-latin.woff2, but
+// web/public/ is site-owned, so `update` puts the face in docs/assets/fonts and
+// never in the landing's tree. The landing asked for a 404 and every browser
+// fell back silently; nothing compared the url in the sheet to the file.
+for (const sheet of ['web/src/styles.css', 'web/src/content.css', 'web/src/themes/active.css', 'web/src/pages.css'].filter((f) => existsSync(join(ROOT, f)))) {
+  const css = read(sheet);
+  for (const m of css.matchAll(/url\(\s*["']?(\/[^"')]+)["']?\s*\)/g)) {
+    check(`${sheet} loads ${m[1]} from web/public`, existsSync(join(ROOT, 'web/public', m[1])), 'the file the build copies is missing');
+  }
+}
 
 if (fail.length) {
   console.error(`\n${fail.length} content check(s) failed of ${checks}:`);

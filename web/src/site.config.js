@@ -57,10 +57,14 @@ const site = {
     "defaultMode": "light",
     "defaultScheme": "petrol"
   },
+  "web": {
+    "mode": "shell"
+  },
   "build": {
     "prebuild": [],
     "check": [],
-    "verify": []
+    "verify": [],
+    "postbuild": []
   },
   "performance": {
     "jsKb": 200,

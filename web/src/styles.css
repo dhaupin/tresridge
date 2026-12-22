@@ -6,11 +6,24 @@ html {
   color-scheme: dark;
 }
 html[data-theme="light"] { color-scheme: light; }
+
+/* The face the pack names first. One variable file, latin subset, SIL OFL
+   (web/public/fonts/OFL.txt). font-display: swap keeps the first paint fast and
+   the fallback stack is metric-adjacent, so the swap is quiet. Without this
+   block the stack's first entry never loaded and the display type fell back
+   per-machine - wide and chunky on DejaVu, fine on SF Pro. */
+@font-face {
+  font-family: "Inter Variable";
+  src: url("/fonts/inter-var-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font-family: Inter, "SF Pro Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
   font-size: var(--text-11);
   line-height: var(--leading-relaxed);
   -webkit-font-smoothing: antialiased;
