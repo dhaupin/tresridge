@@ -69,7 +69,9 @@ A directory carrying `pack.json` is one pack. Any other directory is a packs roo
 - a row that ships but **points out of the pack** (`test/run.mjs -> /etc/hostname`), which the lexical test accepted because the path is relative, has no `..`, and exists. Containment is resolved now, not read;
 - a row that ships inside and **exits nonzero**, which nothing noticed because nothing ran it. The refusal is `armed-run`, and it quotes the row's own first error line - a stack frame is not a reason.
 
-What the host cannot know is whether the row *arms* anything: a row that exits 0 having asserted nothing is a passing row. That is the honest limit of the declaration, and it is why the gate records the row's output (`ARMED <pack> <row> (exit 0): ...`) instead of a bare tick.
+What the host cannot know is whether the row *arms* anything: a row that exits 0 having asserted nothing is a passing row. That is the honest limit of the declaration, and it is why the gate records the row's output (`ARMED <pack> <row> (exit 0, 312 byte(s)): ...`) instead of a bare tick.
+
+A row is a program, so its output is not bounded by anything the pack declares. A row that printed two megabytes on one line used to be echoed into the terminal whole, one line of it, and a row past the buffer was refused with `spawnSync ... ENOBUFS` - true, and useless to the person holding the pack. The host now runs the row with an explicit 4 MB buffer, clips what it keeps to 8 KB at each end, and says `printed more than its 4 MB output buffer` when a row exceeds it. The `ARMED` line carries the row's real byte count and how much was clipped, and each echoed line is cut at 160 characters, so a lint stays a lint.
 
 <div class="crosslinks">
 <p><strong>Next:</strong>

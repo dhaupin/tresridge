@@ -260,9 +260,16 @@ if (cmd === 'lint-packs') {
           // The declaration is a claim only the host can honor: packstruct
           // confirms the file ships and never runs it. `--deep` runs it.
           const run = runArmedRow(pack.dir, String(armed));
-          armedRuns.push({ pack: pack.name, row: String(armed), ok: run.ok, status: run.status, stdout: run.stdout.trim().split('\n').filter(Boolean).slice(-3) });
+          // One line, bounded: a row that prints a megabyte on one line is one
+          // line, and echoing it whole turns a lint into a flood.
+          const said_lines = run.stdout.trim().split('\n').filter(Boolean).slice(-3).map((l) => (l.length > 160 ? `${l.slice(0, 160)}...` : l));
+          armedRuns.push({ pack: pack.name, row: String(armed), ok: run.ok, status: run.status, bytes: run.bytes, clipped: run.clipped, stdout: said_lines });
           if (!run.ok) {
-            const why = run.timedOut ? 'timed out' : run.error ? run.error : run.signal ? `was killed by ${run.signal}` : `exited ${run.status}`;
+            const why = run.timedOut ? 'timed out'
+              : run.overflow ? `printed more than its ${Math.round(run.maxBuffer / (1024 * 1024))} MB output buffer`
+              : run.error ? run.error
+              : run.signal ? `was killed by ${run.signal}`
+              : `exited ${run.status}`;
             // The first line of the row's own output, not the last: a thrown
             // Error prints its message first and its stack after, and the stack
             // is not the reason.
@@ -319,7 +326,11 @@ if (cmd === 'lint-packs') {
     console.log(JSON.stringify({ schemaVersion: 1, packsChecked: checked, deep, violations, warnings, armed: armedRuns }, null, 2));
   } else {
     console.log(`tresridge lint-packs${deep ? ' --deep' : ''}: ${checked} pack(s) checked in ${dirArg}`);
-    for (const a of armedRuns) console.log(`  ARMED ${a.pack} ${a.row} (exit ${a.status})${a.stdout.length ? `: ${a.stdout[a.stdout.length - 1]}` : ' - the row printed nothing'}`);
+    for (const a of armedRuns) {
+      const verdict = a.status === null ? 'did not exit' : `exit ${a.status}`;
+      const said = a.stdout.length ? `: ${a.stdout[a.stdout.length - 1]}` : ' - the row printed nothing';
+      console.log(`  ARMED ${a.pack} ${a.row} (${verdict}, ${a.bytes} byte(s)${a.clipped ? `, ${a.clipped} clipped` : ''})${said}`);
+    }
     for (const w of warnings) console.log(`  WARN  ${w.pack} [${w.code}]: ${w.detail}`);
     for (const v of violations) console.log(`  FAIL  ${v.pack} [${v.code}]: ${v.detail}`);
     console.log(`  ${violations.length} violation(s), ${warnings.length} warning(s)`);

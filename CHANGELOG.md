@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: a row that floods stdout floods the lint
+
+`lint-packs --deep` runs the pack's declared row, so the host inherits whatever that row prints. Two shapes came out of the walk:
+
+- a row printing two megabytes on one line was echoed into the terminal whole - the "last three lines" display is one line when the row prints one line - and the same bytes were carried into `--json`;
+- a row printing past `spawnSync`'s default buffer was refused with `spawnSync /usr/local/bin/node ENOBUFS`, which is the buffer talking, not the pack. The `ARMED` line said `(exit null)` and the reader had to know what ENOBUFS means.
+
+The run now sets an explicit 4 MB buffer, clips what it keeps to 8 KB at each end with the clipped byte count, and reports `printed more than its 4 MB output buffer` when a row exceeds it. `ARMED` carries the row's real output size and the clip, each echoed line is cut at 160 characters, and a run that did not exit says so instead of `exit null`. Six checks in `test/packs.mjs` hold it: a 2 MB row passes and its output is clipped, a 6 MB row is refused by name, and the host's own output stays under 5 KB in both cases.
+
 The wall walk: every CLI surface exercised as a program, and the four places where a run could come back clean without having judged what it was asked to judge.
 
 ### Fixed: a pack that lies about its own coverage

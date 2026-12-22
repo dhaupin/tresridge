@@ -257,6 +257,39 @@ try {
       p2c.violations.some((v) => v.code === 'armed-run' && /does not arm/.test(v.detail)), r2c.out);
     check('a failing row is not reported as armed', p2c.armed.length === 1 && p2c.armed[0].ok === false, r2c.out);
 
+    // A row that floods stdout: the verdict is the exit code, and the host's
+    // own output stays bounded. A row that prints more than the buffer is
+    // refused for that reason, not with spawnSync's ENOBUFS sentence.
+    const root2e = tmp();
+    makePack({
+      root: root2e,
+      name: 'chatty-row',
+      manifest: { armedCoverage: 'test/run.mjs' },
+      entry: "export default { checks: [{ code: 'duplicate-record-id', run: () => [] }] }\n",
+      extra: { 'test/run.mjs': "process.stdout.write('x'.repeat(2 * 1024 * 1024)); console.log('\\nCHATTY OK')\n" },
+    });
+    const r2e = cli(['lint-packs', join(root2e, 'public'), '--deep', '--json']);
+    const p2e = JSON.parse(r2e.out);
+    check('a row that prints 2 MB and exits 0 still passes', p2e.violations.length === 0, r2e.out.slice(0, 400));
+    check('the run records the row\'s real output size', p2e.armed[0].bytes > 2 * 1024 * 1024, JSON.stringify(p2e.armed[0].bytes));
+    check('the recorded output is clipped, not carried whole',
+      p2e.armed[0].stdout.join('\n').length < 20_000 && p2e.armed[0].clipped > 0, JSON.stringify(p2e.armed[0].clipped));
+    check('the host\'s own output stays small', r2e.out.length < 5_000, `${r2e.out.length} bytes`);
+
+    const root2f = tmp();
+    makePack({
+      root: root2f,
+      name: 'flooding-row',
+      manifest: { armedCoverage: 'test/run.mjs' },
+      entry: "export default { checks: [{ code: 'duplicate-record-id', run: () => [] }] }\n",
+      extra: { 'test/run.mjs': "process.stdout.write('y'.repeat(6 * 1024 * 1024)); console.log('\\nTOO MUCH')\n" },
+    });
+    const r2f = cli(['lint-packs', join(root2f, 'public'), '--deep', '--json']);
+    const p2f = JSON.parse(r2f.out);
+    check('a row that prints past the buffer is refused', p2f.violations.some((v) => v.code === 'armed-run'), r2f.out.slice(0, 400));
+    check('the refusal names the buffer, not ENOBUFS',
+      p2f.violations.some((v) => /printed more than its 4 MB output buffer/.test(v.detail) && !/ENOBUFS/.test(v.detail)), r2f.out.slice(0, 600));
+
     // The same row WITHOUT --deep is not run: running is the deep pass's job,
     // and the shallow gate stays a manifest read.
     const r2d = cli(['lint-packs', join(root2c, 'public'), '--json']);

@@ -212,21 +212,45 @@ export function armedCoverageProblem(packDir, rel) {
   return null;
 }
 
+// A row's output is evidence, not a transcript: the first lines carry the
+// reason and the last carry the summary, so a runaway print is clipped at both
+// ends rather than carried into a terminal or a JSON field in full.
+const ARMED_KEEP = 8 * 1024;
+
+function clipOutput(value) {
+  const text = String(value || '');
+  const bytes = Buffer.byteLength(text, 'utf8');
+  if (bytes <= ARMED_KEEP * 2) return { text, clipped: 0, bytes };
+  return {
+    text: `${text.slice(0, ARMED_KEEP)}\n[... ${bytes - ARMED_KEEP * 2} byte(s) clipped ...]\n${text.slice(-ARMED_KEEP)}`,
+    clipped: bytes - ARMED_KEEP * 2,
+    bytes,
+  };
+}
+
 // Run the declared row as a program, exactly as its author documented it
 // ("hand-invocable: node <row>"). Exit 0 is the pass; anything else - a throw, a
-// timeout, a signal - is a row that does not arm.
-export function runArmedRow(packDir, rel, { timeout = 120_000 } = {}) {
+// timeout, a signal, output past the buffer - is a row that does not arm.
+export function runArmedRow(packDir, rel, { timeout = 120_000, maxBuffer = 4 * 1024 * 1024 } = {}) {
   const abs = resolve(packDir, rel);
-  const r = spawnSync(process.execPath, [abs], { cwd: packDir, encoding: 'utf8', timeout, stdio: ['ignore', 'pipe', 'pipe'] });
-  const ok = r.status === 0;
+  const r = spawnSync(process.execPath, [abs], { cwd: packDir, encoding: 'utf8', timeout, maxBuffer, stdio: ['ignore', 'pipe', 'pipe'] });
+  const overflow = r.error?.code === 'ENOBUFS';
+  const stdout = clipOutput(r.stdout);
+  const stderr = clipOutput(r.stderr);
   return {
-    ok,
+    ok: r.status === 0 && !overflow,
     status: r.status,
     signal: r.signal,
     timedOut: r.error?.code === 'ETIMEDOUT',
-    stdout: String(r.stdout || ''),
-    stderr: String(r.stderr || ''),
-    error: r.error ? String(r.error.message) : null,
+    overflow,
+    maxBuffer,
+    stdout: stdout.text,
+    stderr: stderr.text,
+    clipped: stdout.clipped + stderr.clipped,
+    bytes: stdout.bytes + stderr.bytes,
+    // A spawnSync ENOBUFS message is the buffer size talking, not the row; the
+    // caller has `overflow` to say it in a sentence a pack author can act on.
+    error: r.error && !overflow ? String(r.error.message) : null,
   };
 }
 
