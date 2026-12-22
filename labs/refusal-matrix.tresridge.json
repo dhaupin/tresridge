@@ -311,6 +311,41 @@
       "status": "agree"
     },
     {
+      "id": "baseline-no-clock",
+      "observed": {
+        "violations": [
+          "unknown-rule"
+        ],
+        "warnings": [],
+        "declErrors": [
+          "unknown-rule"
+        ]
+      },
+      "status": "agree"
+    },
+    {
+      "id": "baseline-bad-clock",
+      "observed": {
+        "violations": [
+          "unknown-rule"
+        ],
+        "warnings": [],
+        "declErrors": [
+          "unknown-rule"
+        ]
+      },
+      "status": "agree"
+    },
+    {
+      "id": "baseline-note-no-clock",
+      "observed": {
+        "violations": [],
+        "warnings": [],
+        "declErrors": []
+      },
+      "status": "agree"
+    },
+    {
       "id": "not-a-tree-root",
       "observed": {
         "violations": [

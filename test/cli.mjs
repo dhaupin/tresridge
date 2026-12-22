@@ -958,6 +958,32 @@ try {
           `${declLines} DECL line(s) for a 4-character string`);
         check('the baselines refusal names the shape', /baselines MUST be an array/.test(r.err), r.err.split('\n')[0] || 'no stderr');
       }
+      // SPEC section 9 says `expires` is the teeth. A row with no clock - or with a
+      // clock nothing can read - excused the refusal forever and reported nothing, so
+      // the one shape the spec calls a permanent hole was the quietest one.
+      {
+        const broken = { ...CLEAN, 'npcs/npc_smith.tres': 'script_class="NpcData"\nid = "npc_smith"\nhome_zone_id = "zn_missing"\n' };
+        const decl = (baselines) => JSON.stringify({ ...JSON.parse(DECL), baselines }, null, 2);
+        const run = (baselines) => cli(['lint', make({ ...broken, 'relations.json': decl(baselines) })]);
+        const clockless = run([{ code: 'dangling-ref', field: 'home_zone_id', reason: 'known gap' }]);
+        expectCode('a baseline with no expires is refused', clockless, 1);
+        check('the clockless refusal says what to add', /carries no expires/.test(clockless.err), clockless.err.trim().split('\n').slice(-1)[0]);
+        const badClock = run([{ code: 'dangling-ref', field: 'home_zone_id', reason: 'known gap', expires: '2026-13-01' }]);
+        expectCode('a baseline whose expires is not a date is refused', badClock, 1);
+        check('the bad clock is quoted back', /is not a date: "2026-13-01"/.test(badClock.err), badClock.err.trim().split('\n').slice(-1)[0]);
+        expectCode('a clockless row carrying a MIGRATION-NOTE is the allowed one',
+          run([{ code: 'dangling-ref', field: 'home_zone_id', reason: 'MIGRATION-NOTE: resolves at load until 2.0' }]), 0);
+        expectCode('a live expires still excuses', run([{ code: 'dangling-ref', field: 'home_zone_id', reason: 'known gap', expires: '2030-01-01' }]), 0);
+        // Two rows with the same reason: the expired one used to hide the unmatched
+        // one behind its own note, because the check compared reason strings.
+        const twins = run([
+          { code: 'dangling-ref', reason: 'same words', expires: '2000-01-01' },
+          { code: 'dangling-ref', field: 'no_such_field', reason: 'same words', expires: '2030-01-01' },
+        ]);
+        expectCode('an expired row and an unmatched row with one reason both report', twins, 1);
+        check('the expired twin is reported', /baseline-expired/.test(twins.out), twins.out.trim());
+        check('the unmatched twin is reported too', /baseline-unmatched/.test(twins.out), twins.out.trim());
+      }
       // These two threw `Cannot read properties of null` - an exit-2 stack trace where
       // a named declaration refusal belongs.
       shape('an edge row that is null', { ...base, edges: [null] }, 1);

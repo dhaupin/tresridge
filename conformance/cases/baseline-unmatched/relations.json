@@ -45,7 +45,8 @@
     {
       "code": "dangling-ref",
       "record": "npcs/npc_ghost.tres",
-      "reason": "stale excuse"
+      "reason": "stale excuse",
+      "expires": "2027-01-01"
     }
   ]
 }

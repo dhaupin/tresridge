@@ -127,7 +127,7 @@ A conforming lint refuses with a one-line error naming the record, the field, an
 | `dangling-ref` | violation | 7 | a declared edge names a target no record in the target family carries |
 | `cycle` | violation | 7 | a declared scalar ref chain returns to its start |
 | `duplicate-edge` | violation | 4 | two edges declare the same (family, field) |
-| `unknown-rule` | violation | 7 | a host module, pack, or baseline names a refusal code the vocabulary does not carry |
+| `unknown-rule` | violation | 7 | a host module, pack, or baseline carries something the matcher cannot honour - a code the vocabulary does not carry, an unread key, or a clock nothing can read |
 | `baseline-expired` | violation | 9 | a baseline's expiry has passed; the acknowledged refusal is no longer excused |
 | `baseline-unmatched` | warning | 9 | a baseline excuses a refusal that no longer occurs; reported so it can be retired |
 | `not-a-tree-root` | violation | 1 | the root passed is not the tree root: its children are records (a family directory), or one family spans many directories and schemas (a directory above the tree root), so no edge can resolve |
@@ -226,8 +226,9 @@ A host sometimes must ship with a known refusal it cannot fix yet. The spec allo
 - `reason` MUST be non-empty. A silent suppression is politeness theater; a baseline without a reason is refused.
 - `record` and `field` are optional matchers; absent, the baseline matches any. Each may carry `*`/`?` globs, so one row excuses a class (`loot_tables/*.tres`) without listing every record.
 - **A key the matcher does not read is refused** (`unknown-rule`). An ignored key - a typo'd `match` for `record` - would silently widen a narrow row into a catch-all, which is a suppression wearing a baseline's clothes. Allowed keys: `code`, `record`, `field`, `reason`, `expires`.
-- **`expires` is the teeth.** An expired baseline stops excusing: the refusal returns, and the lint additionally reports `baseline-expired`. A mitigation with no expiry is a permanent hole; hosts MAY omit it only when the row carries a MIGRATION-NOTE.
-- **An unmatched baseline is reported** (`baseline-unmatched`, a warning), so a stale excuse is visible and can be retired rather than quietly accumulating.
+- **`expires` is the teeth.** An expired baseline stops excusing: the refusal returns, and the lint additionally reports `baseline-expired`. A mitigation with no expiry is a permanent hole; a row MAY omit it only when its `reason` carries a MIGRATION-NOTE (section 10), and a clockless row without one is refused (`unknown-rule`).
+- **`expires` MUST be a date the host can read.** A value nothing can parse (`"2026-13-01"`, `"next tuesday"`) is refused (`unknown-rule`) rather than read as "no clock": an unreadable clock never runs out, so the row would keep its teeth in the declaration and lose them in the run.
+- **An unmatched baseline is reported** (`baseline-unmatched`, a warning), so a stale excuse is visible and can be retired rather than quietly accumulating. Each row is tracked as itself, so two rows sharing a reason cannot hide one behind the other.
 
 This is the difference between a baseline and a suppression: a suppression hides a refusal; a baseline *records* one, on the record, with an owner and a clock, and reports itself when it no longer applies.
 

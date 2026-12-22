@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: the baseline whose teeth were painted on
+
+SPEC section 9 calls `expires` "the teeth" and lets a host omit it only when the row carries a MIGRATION-NOTE. Nothing read that: a baseline of `{ code, reason }` excused its refusal forever and the run printed `0 violation(s), 0 warning(s)` - a permanent hole, silently. An `expires` was trusted rather than read, so `"2026-13-01"` parsed to `Invalid Date`, which is never `< now`: a typo'd clock never ran out while the row looked like it had one.
+
+Both shapes are refused now (`unknown-rule`): a clockless row must carry `MIGRATION-NOTE` in its `reason`, and an `expires` must be a date the tool can read. The expired/unmatched bookkeeping also compared reason strings, so two rows sharing a reason hid the unmatched one behind the expired one's note; rows are tracked by identity now.
+
 ### Fixed: a path the lint dropped, and a count that read as nothing to see
 
 `lint-packs` read its directory from `argv[1]` only, so `lint-packs --deep packs` dropped the path and judged the package's own packs - a green verdict about a directory nobody named. The path is now the one positional anywhere after the command, and two of them are a usage error rather than one silently winning.

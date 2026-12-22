@@ -1,0 +1,13 @@
+{
+  "id": "baseline-note-no-clock",
+  "base": false,
+  "add": {
+    "npcs/npc_smith.tres": "script_class=\"NpcData\"\nid = \"npc_smith\"\nhome_zone_id = \"zn_missing\"\n"
+  },
+  "extraEdges": [],
+  "overrideEdges": [],
+  "expect": {
+    "codes": [],
+    "warnCodes": []
+  }
+}
