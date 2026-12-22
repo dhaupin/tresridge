@@ -84,7 +84,7 @@ export function parseJson(file) {
   const stem = basename(file, extname(file));
   let doc;
   try {
-    doc = JSON.parse(readFileSync(file, 'utf8'));
+    doc = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
   } catch {
     return unreadable(stem);
   }

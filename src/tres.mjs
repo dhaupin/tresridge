@@ -164,6 +164,10 @@ export function unparseableReason(file) {
 
 /** `unparseableReason` over already-read text, so a parse reads the file once. */
 export function unparseableText(txt) {
+  // A UTF-8 BOM is an encoding artefact, not a defect in the record: editors on
+  // Windows write one, and refusing the file for it reported `unparseable-record`
+  // over bytes that parse fine once the marker is dropped.
+  txt = txt.replace(/^\uFEFF/, '');
   // git writes all three markers; any one of them means the file is mid-merge and
   // its content is not one coherent record.
   if (/^(?:<{7}|={7}|>{7})/m.test(txt)) return 'unresolved merge conflict markers';
@@ -190,7 +194,7 @@ export function unparseableText(txt) {
  * unenforceable while the spec promised it.)
  */
 export function parseTres(file) {
-  const txt = readFileSync(file, 'utf8');
+  const txt = readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
   const scriptClass = txt.match(/script_class="(\w+)"/)?.[1] || '';
   // The id line is read whether or not its value is QUOTED. Matching only
   // `id = "..."` made a Godot `@export var id: int` - which writes `id = 42`
