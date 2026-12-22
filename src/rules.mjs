@@ -125,7 +125,7 @@ export function resolvesVirtual(pattern, families, value, tree) {
     rest = rest.slice(j + 1);
   }
   const stemsResolve = (name, s) => {
-    const fam = (families || {})[name];
+    const fam = Object.hasOwn(families || {}, name) ? families[name] : undefined;
     if (!fam) return true; // no family mapping declared: nothing to check
     const pool = tree.idsByFamily.get(fam);
     return !!pool && pool.has(s);

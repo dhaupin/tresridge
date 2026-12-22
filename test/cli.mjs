@@ -1472,6 +1472,26 @@ export const reader = {
     check('the grouping directory is named, not silently ignored', /none loaded - no pack\.json in group/.test(r.out), r.out.trim().split('\n')[1] || r.out.trim());
   }
 
+  // -- a stem named like an Object member is unmapped, not unresolved ---------
+  {
+    const d = make({
+      'relations.json': JSON.stringify({
+        schemaVersion: 1,
+        families: [{ key: 'books', schema: 'BookData', idPrefix: '' }, { key: 'skills', schema: 'SkillData', idPrefix: '' }],
+        virtualFamilies: { skills: 'skills' },
+        edges: [{ family: 'books', field: 'item_id', target: 'virtual', kind: 'virtual', pattern: '<skills>_<toString>' }],
+      }),
+      'books/bk_1.tres': 'script_class="BookData"\nid = "bk_1"\nitem_id = "fire_anything"\n',
+      'skills/fire.tres': 'script_class="SkillData"\nid = "fire"\n',
+    });
+    // `<toString>` is not in virtualFamilies, so it is "nothing to check" - the
+    // documented rule for an unmapped stem. A plain lookup found the inherited
+    // Object.prototype member instead, and the capture was reported dangling.
+    const r = cli(['lint', d]);
+    expectCode('an unmapped stem named like an Object member is not a dangling ref', r, 0);
+    check('the run stays clean', /0 violation\(s\)/.test(r.out), r.out.trim());
+  }
+
 } finally {
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
 }
