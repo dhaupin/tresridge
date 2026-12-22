@@ -1492,6 +1492,21 @@ export const reader = {
     check('the run stays clean', /0 violation\(s\)/.test(r.out), r.out.trim());
   }
 
+  // -- a link above the draft is still a link --------------------------------
+  if (process.platform !== 'win32') {
+    const d = make(CLEAN);
+    const outside = mkdtempSync(join(tmpdir(), 'tres-outside-'));
+    symlinkSync(outside, join(d, 'outdir'));
+    const r = cli(['graph', d, '--out', join(d, 'outdir', 'g.json')]);
+    expectCode('a symlinked directory above --out is refused', r, 2);
+    check('the refusal names the link', /outdir is a symlink/.test(r.err), r.err.trim());
+    check('nothing is written through it', !existsSync(join(outside, 'g.json')), join(outside, 'g.json'));
+    const m = cli(['graph', d, '--out', join(d, 'nodir', 'g.json')]);
+    expectCode('a missing output directory is refused', m, 2);
+    check('the missing directory is named, not a raw ENOENT', /nodir is not a directory/.test(m.err), m.err.trim());
+    rmSync(outside, { recursive: true, force: true });
+  }
+
 } finally {
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
 }

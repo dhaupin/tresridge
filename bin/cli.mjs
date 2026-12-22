@@ -2,7 +2,7 @@
 // tresridge CLI. Exit contract: 0 clean, 1 violations, 2 usage (SPEC section 8).
 
 import { readFileSync, writeFileSync, existsSync, statSync, lstatSync } from 'node:fs';
-import { resolve, isAbsolute, join } from 'node:path';
+import { resolve, isAbsolute, join, dirname, sep } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { readTree, rootProblem, readerProblem } from '../src/tres.mjs';
 import { jsonReader } from '../src/json-reader.mjs';
@@ -626,12 +626,35 @@ try {
     // symlink carried the write to whatever it named - `--out out/g.json` with
     // `out/g.json -> /tmp/x` created `/tmp/x` and reported the draft written -
     // and a FIFO blocked the run with no output.
+    // A link can also sit ABOVE the file: `--out outdir/g.json` with `outdir ->
+    // /tmp/x` created `/tmp/x/g.json` and reported the draft written. Every
+    // component is walked, and the first link is named.
+    const linkInPath = (p) => {
+      const parts = resolve(p).split(sep);
+      let cur = parts[0] + sep;
+      for (const part of parts.slice(1)) {
+        cur = join(cur, part);
+        let st;
+        try { st = lstatSync(cur) } catch { return null }
+        if (st.isSymbolicLink()) return cur;
+      }
+      return null;
+    };
+    const linked = linkInPath(outPath);
+    if (linked) fail('graph-out-overwrites', `${linked} is a symlink - a draft is written to a file, not through a link`);
     const link = (() => { try { return lstatSync(outPath) } catch { return null } })();
     if (link) {
       const real = (() => { try { return statSync(outPath) } catch { return null } })();
       if (link.isSymbolicLink() || !real || !real.isFile()) {
         fail('graph-out-overwrites', `${outPath} is ${link.isSymbolicLink() ? 'a symlink' : 'not a regular file'} - a draft is written to a file, not through a link`);
       }
+    }
+    // A missing parent is a typo, not a reason to print a raw ENOENT from inside
+    // `open`. The draft is not written anywhere until the directory is real.
+    const parent = dirname(outPath);
+    const parentStat = (() => { try { return statSync(parent) } catch { return null } })();
+    if (!parentStat || !parentStat.isDirectory()) {
+      fail('graph-out-overwrites', `${parent} is not a directory - a draft is written into a directory that exists`, { hints: [`create it: mkdir -p ${parent}`, 'or write the draft beside the tree: --out graph.json'] });
     }
     const existing = existsSync(outPath) ? readFileSync(outPath, 'utf8') : null;
     if (out && existing !== null && existing !== draft && !has('--force')) {

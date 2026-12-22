@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format is based on
 
 The wall walk: every CLI surface exercised as a program, and the four places where a run could come back clean without having judged what it was asked to judge.
 
+### Fixed: a link above the draft is still a link
+
+`graph --out` refused a symlink at the file itself, and wrote straight through one at any directory above it: `--out outdir/g.json` with `outdir -> /tmp/x` created `/tmp/x/g.json` and reported the draft written. Every component of the path is walked now and the first link is named. A `--out` whose directory does not exist says so (`... is not a directory - a draft is written into a directory that exists`) instead of printing a raw `ENOENT` from inside `open`.
+
 ### Fixed: a stem named like an Object member was read as mapped
 
 `virtualFamilies` is a plain object, so `stemsResolve` asking for `<toString>` found the inherited `Object.prototype.toString` instead of nothing, took it as a declared mapping, and looked the capture up in a family that does not exist. The result was a `dangling-ref` on a value that was fine - `pattern: "<skills>_<toString>"` against `fire_anything` failed with `"fire_anything" does not match or its stems do not resolve` while `<skills>` resolved and `<toString>` was simply unmapped, which the spec says is nothing to check. `Object.hasOwn` decides now.
