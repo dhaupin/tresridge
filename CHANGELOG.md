@@ -13,6 +13,11 @@ The wall walk: every CLI surface exercised as a program, and the four places whe
 - `--decl ""`, `--rules ""` and `--reader ""` were read as "not given", so the run continued against the default declaration and printed a verdict over a file nobody named. `--packs ""` already refused; the rest do now, with the reason spelled out: `--decl needs a value, and "" is not one - an empty value is an unset variable, not a request`.
 - `--decl=relations.json` is the spelling every sibling tool takes, so it was answered `unknown flag --decl=relations.json` beside a list that contains `--decl`. It now says ``--decl takes its value as `--decl <value>`, not `--decl=<value>` ``.
 
+### Docs: the refusals a call earns, and the test that keeps them honest
+
+- `docs/cli.md` now lists every refusal code the CLI can emit, with its exit code and the case that earns it - sixteen of them, including `unknown-command` (an unknown verb was documented as `usage`), `pack-empty` (a pack whose entry arms no check, not an empty `--packs` directory) and `graph-out-overwrites` (which fires only when the draft *differs* from the file on disk; the same draft twice is an idempotent write). Each row was earned by running the binary, not by reading it.
+- A CLI check reads `bin/cli.mjs` and `docs/cli.md` and compares the two sets: an emitted code with no row, or a row for a code the CLI cannot emit, fails the battery. It caught all three wrong rows above on its first run.
+
 ### Fixed: an extension module that arms nothing no longer reads as a green run
 
 - `--rules <module>` with a misspelled export (`export const rule = []`, a default-only shape) armed zero rules and the run continued at exit `0` with a normal verdict. The host read that verdict as "my rules ran". The contract is one export, so a module without it is now `rules-invalid` and the refusal says what the module does export.
