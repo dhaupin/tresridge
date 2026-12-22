@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: the SPEC's key list for `doctor --json` was one short
+
+The object carries `probableDeclaring` (the count of `*_id`-shaped fields that are not declared edges, which the human output prints as "probable refs"), and the SPEC's enumeration of the object did not name it. A host reading the SPEC to build a consumer would not know the key existed.
+
+`test/cli.mjs` now compares both documented objects - `lint --json` and `doctor --json` - against the SPEC in one place: the emitted key set must equal the documented key set, and the SPEC must name every key. A key added to the object without a line in the SPEC fails the battery, and so does a key the SPEC promises after the tool stopped emitting it.
+
 ### Fixed: a mistyped verb was diagnosed as a tree problem
 
 `unknown-command` is the documented code for "the first argument is not one of the verbs", and it was reachable only when the typo happened to carry a valid tree root: `frobnicate` alone said `frobnicate needs a tree path` (`usage`), `frobnicate nowhere` said `tree-not-found`, and `frobnicate <a directory above the root>` said `not-a-tree-root`. A host branching on `unknown-command`, as the refusals table tells it to, missed every spelling but one.
