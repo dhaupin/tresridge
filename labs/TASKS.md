@@ -449,3 +449,9 @@ PR #107 merged to `staging`, promoted to `main` (7341bc1). `npm test` 10/10, `bu
 - `docs/cli.md` claimed `graph` refuses an existing differing declaration "whether or not `--out` named it" (exit 2). Only `--out` refuses; the default target exits 0 with a note on stderr. Docs corrected to the code, with the reasoning (the default run is the on-ramp; its product is the residue).
 - Probed and found honest: `spec`/`untilScheme`/`scan[].comment` refusals, `undeclared-family` vs `name-dir-mismatch` in both directions, `--against` on a missing file (2), a symlinked `--out` (2), `--json` never writing without `--out`.
 - Mutation-checked: with `written` removed, both new checks fail; restored, the battery is green.
+
+## Session: the deploy that a promotion cancelled
+
+- `docs-deploy.yml` carried `concurrency: group: "pages"` for every ref. GitHub holds ONE pending run per group, so a staging push landing while main's run waits cancels main's run - and the deploy job is main-gated, so nothing published while every check stayed green.
+- Group is `pages-${{ github.ref }}` now. Main's own runs still serialize; a staging build can no longer cancel a main deploy.
+- The same line is in coreforge's template (`templates/site/.github/workflows/docs-deploy.yml`, 1.10.3), so the fleet carries it. Fixed here and recorded for the next shell cut.

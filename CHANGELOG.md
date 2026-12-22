@@ -14,6 +14,10 @@ Nothing in the CLI read `argv[2]`, so an extra path was dropped without a word: 
 
 The summary counted packs that *loaded*, so a root whose only pack had a broken manifest printed `0 pack(s) checked` beside its `FAIL`. It now says `0 of 1 pack(s) checked`, and `--json` carries `packsFound` beside `packsChecked` for the same reason.
 
+### Fixed: a staging push cancelled the main docs deploy
+
+`docs-deploy.yml` used one `pages` concurrency group for every ref, and GitHub keeps only one pending run per group: pushing main and then staging - the normal promotion, and what `Sync staging to main` does by itself - cancelled main's run, the only ref whose deploy job publishes. The site kept serving the previous commit while staging reported green. The group is per ref now.
+
 ### Fixed: `graph`'s write was invisible to a machine, and the docs promised a refusal it did not make
 
 `graph --json` printed the declaration and the residue but not whether it had written a draft, and `--json --out` does write: a host could not tell "wrote it" from "wrote nothing" without stat-ing a path it had to reconstruct. The JSON now carries `written: <path>` or `written: null`.

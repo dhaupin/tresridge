@@ -47,7 +47,13 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages"
+  # One group per ref, not one group for the repo. A shared "pages" group holds a
+  # single PENDING run, so a staging push landing while main's run waits cancels
+  # main's run - and main is the only ref whose deploy job publishes. The site then
+  # silently serves the previous commit while staging reports green. Per-ref keeps
+  # main's own runs serialized (last push wins, which is what a fast-forward means)
+  # and lets a staging build no longer cancel a main deploy.
+  group: "pages-${{ github.ref }}"
   cancel-in-progress: false
 
 jobs:
