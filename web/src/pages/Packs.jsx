@@ -91,6 +91,14 @@ export default function Packs() {
             <code> packstruct@1</code> manifest that <code>packstruct lint --deep</code> can
             census without an adapter in between.
           </p>
+          <p className="sub">
+            <code>armedCoverage</code> is the one key the producer cannot honor: packstruct
+            confirms the row ships inside the pack and deliberately never runs it. The host
+            does. <code>tresridge lint-packs --deep</code> runs <code>node &lt;row&gt;</code> and
+            refuses a row that resolves outside the pack, exits nonzero, or prints past its
+            4 MB output buffer - a row that does not run does not arm, and a lint that
+            echoes a runaway row is no longer a lint.
+          </p>
           <p style={{ marginTop: 22 }}>
             <Link to="/status" className="btn btn-ghost">Next: the family status</Link>
           </p>
