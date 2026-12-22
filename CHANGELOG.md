@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: the landing asked for a font the shell never copied in
+
+coreforge 1.10.4 ships Inter Variable and declares `@font-face` at `/fonts/inter-var-latin.woff2` in `web/src/styles.css`, but `web/public/` is a site-owned prefix, so `update` writes the face into `docs/assets/fonts/` and leaves the landing's tree without it. Every browser fell back to DejaVu without a word - the exact defect 1.10.4 exists to fix, one directory over.
+
+The face and its SIL OFL licence are in `web/public/fonts/` now, `body` reads `var(--font-sans)` instead of a hand-written stack whose first entry never loaded, and the head preloads it. `test/content.mjs` reads every absolute `url()` in the stylesheets against `web/public/`, so a shell that names a file it does not deliver fails the battery instead of a render.
+
 ### Documented: a double star is a run of characters, not a directory wildcard
 
 `*` no longer crosses a segment, but `**` is still `.*`, so the slash after it is literal: `npcs/**/*.tres` matches `npcs/deep/a.tres` and not `npcs/a.tres`, while `npcs/**` matches both. SPEC section 9 and `docs/refusals.md` say so now, and a CLI check pins the pair, because a host who writes the bash form and gets a violation should be able to read why.
