@@ -310,6 +310,26 @@ try {
   expectCode('unknown verb is a usage error', cli(['bogus', '/tmp']), 2);
   expectCode('missing tree is a usage error', cli(['lint', '/nope/not/here']), 2);
 
+  // The refusal table in docs/cli.md is a claim about this file: every code the
+  // CLI can emit is documented, and nothing documented is a code it cannot emit.
+  {
+    const fs = await import('node:fs');
+    const cliSrc = fs.readFileSync(new URL('../bin/cli.mjs', import.meta.url), 'utf8');
+    const docSrc = fs.readFileSync(new URL('../docs/cli.md', import.meta.url), 'utf8');
+    // Refusals only: `fail(code, ...)` and the `error: { code }` objects. A
+    // `violations.push({ code })` is a finding about the tree, a different
+    // vocabulary with its own page.
+    const emitted = new Set([...cliSrc.matchAll(/fail\('([a-z-]+)'/g)].map((m) => m[1]));
+    for (const m of cliSrc.matchAll(/error: \{ code: '([a-z-]+)'/g)) emitted.add(m[1]);
+    // The last-resort code is chosen by a ternary, so the literal is read directly.
+    if (/\? err\.code : 'internal-error'/.test(cliSrc)) emitted.add('internal-error');
+    const documented = new Set([...docSrc.matchAll(/^\| `([a-z-]+)` \| [12] \|/gm)].map((m) => m[1]));
+    const missing = [...emitted].filter((c) => !documented.has(c));
+    const invented = [...documented].filter((c) => !emitted.has(c));
+    check('every refusal code the CLI emits is documented', missing.length === 0, `undocumented: ${missing.join(', ')}`);
+    check('the docs invent no refusal code', invented.length === 0, `not emitted: ${invented.join(', ')}`);
+  }
+
   // An unknown flag was ignored: the run completed clean against the default
   // declaration, which is the one verdict a gate must never invent. A flag with
   // no value fell back to the default the same way.

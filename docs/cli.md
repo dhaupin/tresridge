@@ -105,6 +105,43 @@ arm nothing and let the run continue at exit `0`. An empty list is a different
 answer: the run happens, and the header says `rules: none from <module>` so a
 green verdict is never read as "my rules ran".
 
+## The refusals a call earns
+
+`--json` turns every refusal into one object on stdout, so a host branches on `code` and never parses prose:
+
+```json
+{ "ok": false, "exit": 2, "error": { "code": "tree-not-found", "detail": "nope does not exist", "hints": [] } }
+```
+
+A refusal is about the *call*, not the tree: it carries exit `2` and prints no verdict, because a verdict printed beside a refusal is the thing a gate reads by mistake. The codes are the whole vocabulary - there is no other spelling of any of them:
+
+| code | exit | when |
+| ---- | ---- | ---- |
+| `usage` | 2 | an unknown flag for that verb, or an argument the verb does not take. The hint lists what the verb does take. |
+| `unknown-command` | 2 | the first argument is not one of the verbs. The usage is printed under the object. |
+| `flag-value-missing` | 2 | a value flag with no value, or with an empty one (`--decl ""` is an unset variable, not a request). |
+| `tree-not-found` | 2 | the tree argument names nothing on disk. |
+| `declaration-not-found` | 2 | `--decl` names a file that does not exist. |
+| `declaration-unparseable` | 2 | the declaration is not JSON, or not the shape it claims. |
+| `declaration-invalid` | 1 | the declaration parses but disagrees with itself: a family with no key, an edge with no target, a duplicate. The defects ride under `declarationErrors[]`, not `violations[]`, so a shape defect is never dressed as a record finding. |
+| `rules-not-found` | 2 | `--rules` names a module that does not exist. |
+| `rules-invalid` | 2 | the module throws while loading, exports no `rules` array, or arms a rule whose code is not in the vocabulary. |
+| `reader-not-found` | 2 | `--reader` names a module that does not exist. |
+| `reader-invalid` | 2 | the module throws while loading, has no `walk`/`parse`, returns a relative path, or throws while walking or parsing. |
+| `packs-not-found` | 2 | `--packs` names nothing on disk. |
+| `packs-invalid` | 2 | a child's `pack.json` does not parse, or a field of it is the wrong shape - a vocabulary that is neither an array nor `{ codes: [] }`, a `requires` that is not a list. |
+| `pack-empty` | 2 | a pack loads but its entry exposes no `checks[]` - a check-profile pack that arms nothing would read as a clean run. |
+| `graph-out-overwrites` | 2 | `--out` names an existing file whose content **differs** from the draft and `--force` was not given. Writing the same draft twice is an idempotent write, not a refusal. |
+| `internal-error` | 2 | a defect in this tool. The detail names the phase, and the message says to file it - a host module's bug is never reported under this code. |
+
+One case is deliberately *not* a refusal: a `--packs` that arms nothing - an empty
+root, or children that are grouping directories rather than packs - is answered
+rather than refused, because the answer is in the data (`packs.loaded`,
+`packs.skipped`, `packs.notPacks`) and the tree itself may be clean. A pack that
+loads and arms no check is the opposite case, and that one is `pack-empty`.
+
+Two of those exist because a green run is worse than a refusal. `rules-invalid` covers a module that exports nothing the lint can arm: a misspelled export used to arm zero rules and let the run continue at exit `0`, which the host reads as "my rules ran". `reader-invalid` covers a host reader that throws: it used to be `internal-error`, which sends the reader to file a bug against this tool instead of the module they wrote.
+
 ## The adoption on-ramp: `graph`
 
 The adoption problem for any standard is describe everything first. `graph`
