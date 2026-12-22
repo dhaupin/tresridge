@@ -92,6 +92,11 @@ family membership: the rig is `coreforge`, the tool is ours.
   observed verdict disagrees with expectation. `labs/refusal-matrix.tresridge.json` is the
   committed column; `--check` is the drift gate. The same definitions emit
   `conformance/cases/`, so the flat battery and the tree form cannot drift apart.
+- **A reader is half the contract.** `web/src/familyStatus.js` holds what the status island
+  renders with (`memberProblem`, `legLines`, `packLine`, `okOf`), and `test/status.mjs` drives
+  those functions over files a sibling could serve. Keep the logic there, not in the JSX: a
+  rule that lives in a component is a rule nothing tests, and a member's own `ok` is the one
+  reading a table can silently drop.
 - **Units are named.** "Edge" means a `(family, field)` declaration pair; a *reference
   instance* is one id value on one record. Never quote a count without its unit
   (SPEC section 2 carries the table).
