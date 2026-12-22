@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: a path the lint dropped, and a count that read as nothing to see
+
+`lint-packs` read its directory from `argv[1]` only, so `lint-packs --deep packs` dropped the path and judged the package's own packs - a green verdict about a directory nobody named. The path is now the one positional anywhere after the command, and two of them are a usage error rather than one silently winning.
+
+The summary counted packs that *loaded*, so a root whose only pack had a broken manifest printed `0 pack(s) checked` beside its `FAIL`. It now says `0 of 1 pack(s) checked`, and `--json` carries `packsFound` beside `packsChecked` for the same reason.
+
 ### Fixed: a row that floods stdout floods the lint
 
 `lint-packs --deep` runs the pack's declared row, so the host inherits whatever that row prints. Two shapes came out of the walk:

@@ -290,6 +290,16 @@ try {
     check('the refusal names the buffer, not ENOBUFS',
       p2f.violations.some((v) => /printed more than its 4 MB output buffer/.test(v.detail) && !/ENOBUFS/.test(v.detail)), r2f.out.slice(0, 600));
 
+    // A path given AFTER a flag is the path: `lint-packs --deep <dir>` used to read
+    // argv[1] only, so the directory was dropped and the run judged the package's
+    // own packs - a green verdict about a tree nobody named.
+    const r2g = cli(['lint-packs', '--deep', '--json', join(root2c, 'public')]);
+    const p2g = JSON.parse(r2g.out);
+    check('a packs dir after the flags is the dir that is judged',
+      p2g.violations.some((v) => v.code === 'armed-run') && !p2g.armed.some((a) => a.pack === 'godot-shapes'), r2g.out.slice(0, 400));
+    check('two packs dirs are a usage error, not one of them silently',
+      cli(['lint-packs', join(root2c, 'public'), join(root2c, 'public')]).code === 2);
+
     // The same row WITHOUT --deep is not run: running is the deep pass's job,
     // and the shallow gate stays a manifest read.
     const r2d = cli(['lint-packs', join(root2c, 'public'), '--json']);

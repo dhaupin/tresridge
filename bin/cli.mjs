@@ -216,8 +216,13 @@ if (cmd === 'lint-packs') {
   // the default against the cwd meant `lint-packs` only worked from this repo's root and
   // failed from a consumer's project with "packs dir not found: packs/public" - even
   // though the packs were installed at node_modules/tresridge/packs/public.
-  const explicit = treeArg && !treeArg.startsWith('-');
-  const dirArg = explicit ? treeArg : 'packs/public';
+  // The path may sit anywhere after the command: `lint-packs --deep packs` used to
+  // read argv[1] only, so a trailing path was dropped and the run judged the
+  // package's own packs while reporting green about a directory nobody named.
+  const given = argv.slice(1).filter((t) => !t.startsWith('-'));
+  if (given.length > 1) fail('usage', `lint-packs takes one packs dir, got ${given.length}`, { hints: ['one directory: a pack, or a root whose children are packs'] });
+  const explicit = given.length === 1;
+  const dirArg = explicit ? given[0] : 'packs/public';
   const dir = isAbsolute(dirArg) ? dirArg
     : explicit ? resolve(process.cwd(), dirArg)
       : fileURLToPath(new URL('../packs/public', import.meta.url));
@@ -229,6 +234,7 @@ if (cmd === 'lint-packs') {
   let checked = 0;
   const seen = new Map();
   const dirs = existsSync(join(dir, 'pack.json')) ? [dir] : discoverPackDirs(dir);
+  const found = dirs.length;
   for (const d of dirs) {
     const name = d.split('/').pop();
     let pack;
@@ -323,9 +329,13 @@ if (cmd === 'lint-packs') {
     }
   }
   if (has('--json')) {
-    console.log(JSON.stringify({ schemaVersion: 1, packsChecked: checked, deep, violations, warnings, armed: armedRuns }, null, 2));
+    console.log(JSON.stringify({ schemaVersion: 1, packsChecked: checked, packsFound: found, deep, violations, warnings, armed: armedRuns }, null, 2));
   } else {
-    console.log(`tresridge lint-packs${deep ? ' --deep' : ''}: ${checked} pack(s) checked in ${dirArg}`);
+    // `checked` counts packs that loaded, so a root whose only pack has a broken
+    // manifest printed "0 pack(s) checked" beside its violation - a count that
+    // reads as "nothing to see" next to a FAIL.
+    const counted = checked === found ? `${checked} pack(s) checked` : `${checked} of ${found} pack(s) checked`;
+    console.log(`tresridge lint-packs${deep ? ' --deep' : ''}: ${counted} in ${dirArg}`);
     for (const a of armedRuns) {
       const verdict = a.status === null ? 'did not exit' : `exit ${a.status}`;
       const said = a.stdout.length ? `: ${a.stdout[a.stdout.length - 1]}` : ' - the row printed nothing';
