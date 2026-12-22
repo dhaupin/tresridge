@@ -36,6 +36,14 @@ That also left the pack campaign's warning branch dead - `warned.length ? 'PASSE
 
 `*` matches inside one path segment now, `?` matches one character, and `**` is how a row says "anywhere under here". The change makes a too-broad row NARROWER, so a tree that leaned on it reports violations instead of excusing them - loud, never silent. Update a row to `npcs/**` to keep the old reach.
 
+### Fixed: a host rule that throws or returns garbage is refused by name
+
+The lint validated the modules it LOADED and not the rules it RAN. A `--rules` module or pack check that threw surfaced as `internal-error: kaboom`; one that returned a string, `found.map is not a function`; one that returned `[null]`, `Cannot read properties of null`; and one that returned `[{}]` printed `FAIL  undefined  undefined`. Every one of those sends the reader to file a bug against this tool, or shows a line nobody can act on, when the bug is in the module they wrote.
+
+A host rule that throws, returns something other than an array of findings, or returns a finding with no code is `rules-invalid` (exit 2) naming the pack and the rule, the same treatment `reader-invalid` gives a reader. A rule returning nothing found nothing, and stays a clean run. Core rules are unaffected: a bug in this tool is still this tool's.
+
+`scripts/run-packs.mjs` prints that name too, instead of letting the exception out as a stack trace.
+
 ### Fixed: a path the lint dropped, and a count that read as nothing to see
 
 `lint-packs` read its directory from `argv[1]` only, so `lint-packs --deep packs` dropped the path and judged the package's own packs - a green verdict about a directory nobody named. The path is now the one positional anywhere after the command, and two of them are a usage error rather than one silently winning.

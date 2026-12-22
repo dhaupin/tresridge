@@ -198,6 +198,67 @@ try {
       JSON.stringify(invParsed.violations));
   }
 
+  // --- a host rule that throws or returns garbage is the HOST's bug ----------
+  // Every one of these used to reach the user as `internal-error` - "found.map is
+  // not a function", "Cannot read properties of null" - which sends them to file a
+  // bug against this tool, or as a finding printed `undefined`. `rules-invalid`
+  // names the pack and the rule, the way `reader-invalid` does for a reader.
+  {
+    const tree = makeTree({ 'blacksmith.tres': 'script_class="NpcData"\ndisplay_name = "x"\n' });
+    const shapes = [
+      ['throws', "throw new Error('kaboom');", /threw while running: kaboom/],
+      ['returns a string', "return 'not an array';", /returned string, not an array of findings/],
+      ['returns [null]', 'return [null];', /finding 0 that is null, not an object/],
+      ['returns a finding with no code', 'return [{}];', /finding 0 with no code/],
+    ];
+    for (const [label, body, expected] of shapes) {
+      const root = tmp();
+      makePack({
+        root, name: 'boom',
+        manifest: { adds: ['boom/x'], vocabulary: 'refusals.json' },
+        entry: `export const checks = [{ code: 'boom/x', severity: 'violation', scope: 'tree', run() { ${body} } }];\nexport default { checks };\n`,
+        extra: { 'refusals.json': { schemaVersion: 1, codes: [{ code: 'boom/x', severity: 'violation', section: 'profile', detail: 'x' }] } },
+      });
+      const r = cli(['lint', tree, '--packs', join(root, 'public')]);
+      check(`a pack rule that ${label} is refused as rules-invalid`, r.code === 2 && /rules-invalid/.test(r.err), `exit ${r.code}: ${r.err.trim()}`);
+      check(`the refusal for a rule that ${label} names the pack and the rule`,
+        /pack boom: rule "boom\/x"/.test(r.err), r.err.trim());
+      check(`the refusal for a rule that ${label} matches the shape`, expected.test(r.err), r.err.trim());
+      check(`a rule that ${label} never reads as internal-error`,
+        !/internal-error|Cannot read|is not a function/.test(r.err), r.err.trim());
+    }
+    // A rule that returns nothing found nothing: that is a clean run, not a refusal.
+    const quietRoot = tmp();
+    makePack({
+      root: quietRoot, name: 'quiet',
+      manifest: { adds: ['quiet/x'], vocabulary: 'refusals.json' },
+      entry: `export const checks = [{ code: 'quiet/x', severity: 'violation', scope: 'tree', run() { return undefined; } }];\nexport default { checks };\n`,
+      extra: { 'refusals.json': { schemaVersion: 1, codes: [{ code: 'quiet/x', severity: 'violation', section: 'profile', detail: 'x' }] } },
+    });
+    const quiet = cli(['lint', tree, '--packs', join(quietRoot, 'public')]);
+    check('a rule that returns undefined is a rule that found nothing', quiet.code === 0, `exit ${quiet.code}: ${quiet.err.trim()}`);
+
+    // The campaign lane has to print that same name: it used to let the exception
+    // out as a Node stack trace, which is a verdict nobody can act on.
+    const boomRoot = tmp();
+    makePack({
+      root: boomRoot, name: 'boom',
+      manifest: { adds: ['boom/x'], vocabulary: 'refusals.json' },
+      entry: `export const checks = [{ code: 'boom/x', severity: 'violation', scope: 'tree', run() { throw new Error('kaboom'); } }];\nexport default { checks };\n`,
+      extra: { 'refusals.json': { schemaVersion: 1, codes: [{ code: 'boom/x', severity: 'violation', section: 'profile', detail: 'x' }] } },
+    });
+    const campaign = (() => {
+      try {
+        return { code: 0, out: execFileSync(process.execPath, [join(ROOT, 'scripts', 'run-packs.mjs'), join(boomRoot, 'public'), '--tree', tree], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }), err: '' };
+      } catch (e) {
+        return { code: e.status, out: e.stdout || '', err: e.stderr || '' };
+      }
+    })();
+    check('the campaign lane names a throwing pack rule instead of printing a stack trace',
+      campaign.code === 2 && /rules-invalid: pack boom: rule "boom\/x" threw while running: kaboom/.test(campaign.err) && !/at lint|Node\.js v/.test(campaign.err),
+      `exit ${campaign.code}: ${campaign.err.trim().split('\n')[0]}`);
+  }
+
   // --- lint-packs refusals ---------------------------------------------------
   {
     const root = tmp();

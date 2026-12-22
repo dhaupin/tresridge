@@ -12,7 +12,7 @@
 // `lint()` (the CLI's `--rules <module>`), each shaped like an entry here. An extra
 // rule whose code the vocabulary does not name is itself refused (`unknown-rule`).
 
-import { rootProblem } from './tres.mjs';
+import { hostRefusal, rootProblem } from './tres.mjs';
 
 export const KINDS = ['ref', 'refs', 'nested', 'virtual', 'literal'];
 export const SCHEMA_VERSION = 1;
@@ -850,17 +850,47 @@ export function runRules(tree, decl, opts = {}) {
   }
 
   const all = [...unknown];
+  const shapeOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'an array' : typeof v);
   // A finding is attributed to the pack whose rule produced it (SPEC section 5:
   // a conforming loader names the offending pack), so a consumer reading
   // violations[] can tell a core refusal from a pack's without a second lookup.
-  const collect = (rule) => {
-    const found = rule.run(ctx) || [];
+  //
+  // A HOST rule that throws or returns something that is not a list of findings is
+  // the host's bug, and every one of those used to surface as `internal-error`
+  // (`found.map is not a function`, `Cannot read properties of null`) or as a
+  // finding printed `undefined`. `rules-invalid` names the pack and the rule
+  // instead: the same reasoning that made a throwing reader `reader-invalid`.
+  const collect = (rule, host = false) => {
+    const where = `${rule.pack ? `pack ${rule.pack}: ` : ''}rule ${JSON.stringify(rule.code)}`;
+    let found;
+    try {
+      found = rule.run(ctx);
+    } catch (err) {
+      if (!host) throw err;
+      throw hostRefusal(`${where} threw while running: ${err.message}`, 'rules-invalid');
+    }
+    if (host) {
+      if (found === undefined || found === null) found = [];
+      else if (!Array.isArray(found)) {
+        throw hostRefusal(`${where} returned ${shapeOf(found)}, not an array of findings`, 'rules-invalid');
+      }
+      found.forEach((f, i) => {
+        if (!f || typeof f !== 'object' || Array.isArray(f)) {
+          throw hostRefusal(`${where} returned finding ${i} that is ${shapeOf(f)}, not an object`, 'rules-invalid');
+        }
+        if (typeof f.code !== 'string' || !f.code) {
+          throw hostRefusal(`${where} returned finding ${i} with no code - every finding names the code it refuses under`, 'rules-invalid');
+        }
+      });
+    } else if (!Array.isArray(found)) {
+      found = [];
+    }
     return rule.pack ? found.map((f) => (f.pack ? f : { ...f, pack: rule.pack })) : found;
   };
   for (const rule of [...RULES, ...extra]) {
     const scope = rule.scope || 'tree';
     if (scope === 'declaration') continue; // run below, after shape checks pass
-    all.push(...collect(rule));
+    all.push(...collect(rule, extra.includes(rule)));
   }
   const declFindings = [];
   for (const rule of RULES) {
@@ -872,7 +902,7 @@ export function runRules(tree, decl, opts = {}) {
   // about the declaration would never have run.
   for (const rule of extra) {
     if ((rule.scope || 'tree') !== 'declaration') continue;
-    declFindings.push(...collect(rule));
+    declFindings.push(...collect(rule, true));
   }
 
   const { kept, notes } = applyBaselines([...declFindings, ...all], decl.baselines, opts.now);
