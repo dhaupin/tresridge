@@ -542,3 +542,9 @@ One field, counted twice: as a need and as law. The 25 records behind it were `d
 
 Both verbs filter against the declaration in force now, in the human line and in `--json`. The test builds the hand-named edge and reads `needsDeclaring`, the `declaration.edges` count and `graph`'s residue; it also keeps a tree with an undeclared `*_id` field to prove the filter does not empty the list. Proved by reverting each half and watching the two checks fail.
 
+### The SPEC's usage-code list drifted from the codes the tool emits
+
+`docs/cli.md`'s refusal table has a gate that compares it to the codes `bin/cli.mjs` emits, which is why the table is complete. SPEC section 8 repeats the list as prose and nothing compared it, so it was missing `packs-invalid` and `graph-out-overwrites` - both emitted, both documented in the table, both absent from the contract a host implements against. Walking `--packs package.json` is what surfaced it: the refusal named `packs-invalid`, and grepping the SPEC for that code found nothing.
+
+The list is complete now and the gate compares the SPEC sentence too, both directions: every exit-2 code the CLI emits is named there, and the sentence invents none. Proved by deleting `packs-invalid` from the sentence (`absent from SPEC: packs-invalid`) and by adding `made-up` (`not emitted: made-up`).
+

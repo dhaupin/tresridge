@@ -194,7 +194,8 @@ never fails on a run that failed - a CI gate reads the code, not a parse error. 
 the refusal code when the failure is one (`not-a-tree-root`, `empty-tree`), else a usage
 code naming the class: `usage`, `unknown-command`, `tree-not-found`, `declaration-not-found`,
 `declaration-unparseable`, `rules-not-found`, `rules-invalid`, `reader-not-found`,
-`reader-invalid`, `packs-not-found`, `pack-empty`, `flag-value-missing`, `internal-error`. A declaration that parses but does not validate adds `declarationErrors`
+`reader-invalid`, `packs-not-found`, `packs-invalid`, `pack-empty`, `graph-out-overwrites`,
+`flag-value-missing`, `internal-error`. A declaration that parses but does not validate adds `declarationErrors`
 (a list of shape refusals) and exits `1`; it never dresses a shape defect as a
 `violations[]` row, because `violations` means findings about records.
 
