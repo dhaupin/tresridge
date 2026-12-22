@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: the opt-in gate tier ran in no lane
+
+`site:check` ran `coreforge check`, and CI runs `npm run site:check`. Neither carried `--all`, so the 11 opt-in gates were judged by nothing - not by CI, not by `npm run check`. ACTION PINS is one of them: it reads every `uses:` in `.github/workflows/` and refuses a ref that is not a full SHA. A pull request could pin an action to a moving tag and pass every lane this repo has.
+
+`site:check` runs `--all` now (50 gates, 2 skipped, ~0.3s more), and `test/content.mjs` reads the script and the workflow, so a lane that quietly narrows back to the default tier fails the battery.
+
 ### Fixed: the SPEC's key list for `doctor --json` was one short
 
 The object carries `probableDeclaring` (the count of `*_id`-shaped fields that are not declared edges, which the human output prints as "probable refs"), and the SPEC's enumeration of the object did not name it. A host reading the SPEC to build a consumer would not know the key existed.

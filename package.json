@@ -63,7 +63,7 @@
     "prepublishOnly": "npm run check",
     "ship": "node scripts/ship-from-download.cjs",
     "release:verify": "coreforge verify-release --allow packs/",
-    "site:check": "coreforge check",
+    "site:check": "coreforge check --all",
     "site:doctor": "coreforge doctor",
     "site:sync": "coreforge sync",
     "site:sync:check": "coreforge sync --check",

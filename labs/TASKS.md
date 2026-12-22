@@ -521,3 +521,10 @@ PR #107 merged to `staging`, promoted to `main` (7341bc1). `npm test` 10/10, `bu
 The shell bump landed 1.10.4 here too, and the same hole opened: `@font-face` at `/fonts/inter-var-latin.woff2` with the file copied to `docs/assets/fonts/` only, because `web/public/` is site-owned. This tree's `web/src/styles.css` is modified, so it was staged as a conflict - and its `body` still carried the hand-written `Inter, "SF Pro Text", ...` stack, whose first entry matched nothing the browser had loaded.
 
 Merged by hand: the `@font-face` block, `body { font-family: var(--font-sans) }`, the face plus licence in `web/public/fonts/`, the `web` key and `build.postbuild` in `site.config.js`, and the preload the shell added to `web/index.html` (shell-owned here, so it arrived on its own). `test/content.mjs` gained the asset check - every absolute `url()` in the stylesheets must be a file under `web/public/` - proven to fail with the woff2 moved aside. Battery 49 checks, 39 gates, docs and web builds both carry the face.
+
+### The opt-in tier ran in no lane at all
+
+Same defect as backstruct's, one step worse. backstruct's CI ran the default tier while its `gates` script ran `--all`; tresridge's `site:check` ran the default tier and CI calls `site:check`, so the 11 opt-in gates ran in no lane - not CI, not `npm run check`.
+
+ACTION PINS is in that tier. It refuses a workflow action pinned to a moving tag, in a repo whose test workflow header says pins are exact because a moving tag is a supply-chain hole. `--all` passes here (50 gates, 2 skipped); `site:check` carries it now and `test/content.mjs` pins both the script and the workflow lane.
+
