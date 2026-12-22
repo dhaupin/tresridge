@@ -466,7 +466,7 @@ async function loadHostRules(spec) {
   } catch (err) {
     // This load is outside the run's try/catch, so a throw escaped as a Node stack
     // trace under exit 1 - neither the refusal code nor the exit the contract names.
-    fail('rules-invalid', `--rules module failed to load: ${err.message}`, { hints: ['a module that throws on import adds no rule'] });
+    fail('rules-invalid', `--rules module ${spec} failed to load: ${err.message}`, { hints: ['a module that throws on import adds no rule'] });
   }
   const rules = mod.rules ?? mod.default?.rules;
   // A module whose export is misspelled (`rule`, `Rules`, a default-only shape)
@@ -505,7 +505,7 @@ async function loadReader(spec) {
   try {
     mod = await import(pathToFileURL(p).href);
   } catch (err) {
-    fail('reader-invalid', `--reader module failed to load: ${err.message}`, { hints: ['a reader that throws on import cannot walk or parse anything'] });
+    fail('reader-invalid', `--reader module ${spec} failed to load: ${err.message}`, { hints: ['a reader that throws on import cannot walk or parse anything'] });
   }
   const bad = readerProblem(mod);
     if (bad) fail('reader-invalid', `--reader module ${bad}`);

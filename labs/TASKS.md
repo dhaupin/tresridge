@@ -556,3 +556,7 @@ A closed pipe now exits 0 with nothing on stderr, `HALT` is answered rather than
 
 backstruct was probed for the same shape and did not reproduce it: its stdout is a bounded report (a 2000-tombstone registry still prints 663 bytes), so a single write lands before the reader closes. No guard was added there - an unproven fix is a green check that does not judge.
 
+### The refusal named the flag, not the module
+
+`tresridge lint tree --rules /tmp/mods/throws.mjs` answered `rules-invalid: --rules module failed to load: boom at load`. The code and exit were right, but a run with several modules - or a wrapper script that builds the path - cannot tell which one threw, while `rules-not-found` already names its path. Both `--rules` and `--reader` load failures now print the resolved spec, and the two battery checks require the path instead of accepting the code alone.
+

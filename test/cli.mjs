@@ -428,11 +428,11 @@ try {
     writeFileSync(throws, 'throw new Error("boom")\n');
     const r = cli(['lint', d, '--rules', throws]);
     expectCode('a rules module that throws is a usage error', r, 2);
-    check('the throwing rules module is refused by code', /rules-invalid: --rules module failed to load: boom/.test(r.err), r.err.trim());
+    check('the throwing rules module is refused by code', /rules-invalid: --rules module \S*throws\.mjs failed to load: boom/.test(r.err), r.err.trim());
     check('the throwing rules module prints no stack frame', !/at ModuleJob|at file:/.test(r.err), r.err.trim().slice(0, 200));
     const rr = cli(['lint', d, '--reader', throws]);
     expectCode('a reader module that throws is a usage error', rr, 2);
-    check('the throwing reader module is refused by code', /reader-invalid: --reader module failed to load: boom/.test(rr.err), rr.err.trim());
+    check('the throwing reader module is refused by code', /reader-invalid: --reader module \S*throws\.mjs failed to load: boom/.test(rr.err), rr.err.trim());
   }
 
   // A rules module whose export is misspelled armed NOTHING and the run
