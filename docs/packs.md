@@ -58,7 +58,7 @@ npx tresridge lint data/ --packs ./packs/godot    # one pack
 npx tresridge lint-packs ./packs --deep           # check the packs against the spec
 ```
 
-A directory carrying `pack.json` is one pack. Any other directory is a packs root whose children are packs. A child with no `pack.json` is a grouping directory, not a pack - the run names it instead of failing on it, and a `--packs` that armed nothing says `packs: none loaded`. A pack declaring a `requires` token the run root does not provide is skipped by name, never silently dropped.
+A directory carrying `pack.json` is one pack. Any other directory is a packs root. A child with no `pack.json` is a grouping directory - `packs/<group>/<pack>` is the layout this repo ships and both hosts use - so the loader descends through it and arms the packs underneath. A grouping directory that leads to no pack is named rather than failed on, and a `--packs` that armed nothing says `packs: none loaded - no pack.json in <the dirs it looked in>`. A pack declaring a `requires` token the run root does not provide is skipped by name, never silently dropped.
 
 `packs/public/godot-shapes/` in this repo is the reference shape, and it ships in the npm package. Its `pack.json` is packstruct's manifest plus two tresridge keys - `adds`, the codes it contributes, and `vocabulary`, the file carrying them - and its entry module exports the same array as `checks` (what tresridge reads) and as the default export (what packstruct's `check` profile reads), so one artifact serves both consumers without a copy that can drift.
 

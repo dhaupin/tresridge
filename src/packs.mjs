@@ -172,14 +172,38 @@ export function checksOf(pack) {
 
 // Scan a packs ROOT for pack dirs (the packs/public behavior): every immediate
 // subdirectory must declare itself. Sorted for determinism.
-export function discoverPackDirs(root) {
+// A grouping directory is one that groups packs: `packs/public/<pack>` is the
+// layout both hosts use, so a child with no `pack.json` is descended through
+// rather than treated as a dead end. It used to stop at the first level, which
+// meant `--packs ./packs` on that layout armed nothing and the documented
+// `lint-packs ./packs` example failed on the reference tree.
+const GROUPING_DEPTH = 4;
+export function discoverPackTree(root, depth = 0) {
   let entries;
   try {
     entries = readdirSync(root, { withFileTypes: true });
   } catch (err) {
     throw new Error(`${root} is not a readable pack tree: ${err.message}`);
   }
-  return entries.filter((e) => e.isDirectory()).map((e) => join(root, e.name)).sort();
+  const dirs = [];
+  const empty = [];
+  const children = entries
+    .filter((x) => x.isDirectory() && !x.name.startsWith('.') && x.name !== 'node_modules')
+    .sort((a, b) => a.name.localeCompare(b.name));
+  for (const e of children) {
+    const dir = join(root, e.name);
+    if (existsSync(join(dir, 'pack.json'))) { dirs.push(dir); continue; }
+    if (depth >= GROUPING_DEPTH) { empty.push(dir); continue; }
+    const nested = discoverPackTree(dir, depth + 1);
+    if (nested.dirs.length) dirs.push(...nested.dirs);
+    else empty.push(dir);
+    empty.push(...nested.empty.filter((d) => !empty.includes(d)));
+  }
+  return { dirs, empty };
+}
+
+export function discoverPackDirs(root) {
+  return discoverPackTree(root).dirs;
 }
 
 // A pack's own vocabulary file, merged into the vocabulary the lint is handed.
@@ -211,11 +235,18 @@ export function vocabularyOf(pack) {
 // named skip, never dropped silently.
 export async function collectPacks({ root, specs = [], cwd = process.cwd(), runRoot = {} } = {}) {
   const dirs = [];
-  if (root && existsSync(root)) for (const d of discoverPackDirs(root)) dirs.push({ dir: d, source: null });
+  const notPacks = [];
+  if (root && existsSync(root)) {
+    const found = discoverPackTree(root);
+    for (const d of found.dirs) dirs.push({ dir: d, source: null });
+    // A grouping dir that leads to no pack is named, not ignored: "none loaded"
+    // without saying where it looked is the silent green this loader exists to
+    // avoid. A grouping dir that DOES lead to a pack is descended through.
+    for (const d of found.empty) notPacks.push({ dir: d, name: d.split('/').pop(), reason: 'grouping directory holds no pack.json' });
+  }
   for (const spec of specs) dirs.push(resolvePackSpec(spec, cwd));
   const loaded = [];
   const skipped = [];
-  const notPacks = [];
   const seen = new Map();
   for (const { dir, source } of dirs) {
     const dirName = dir.split('/').pop();

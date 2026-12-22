@@ -13,6 +13,11 @@ The wall walk: every CLI surface exercised as a program, and the four places whe
 - `--decl ""`, `--rules ""` and `--reader ""` were read as "not given", so the run continued against the default declaration and printed a verdict over a file nobody named. `--packs ""` already refused; the rest do now, with the reason spelled out: `--decl needs a value, and "" is not one - an empty value is an unset variable, not a request`.
 - `--decl=relations.json` is the spelling every sibling tool takes, so it was answered `unknown flag --decl=relations.json` beside a list that contains `--decl`. It now says ``--decl takes its value as `--decl <value>`, not `--decl=<value>` ``.
 
+### Fixed: a packs root is descended through, so the documented example works
+
+- `--packs ./packs` armed nothing on this repo's own layout. `packs/<group>/<pack>/pack.json` is the layout both hosts use, and the loader read every child of the root as a pack, so `packs/public` was recorded as "not a pack" and the run continued with zero pack rules - while `docs/packs.md` showed `npx tresridge lint data/ --packs ./packs` as the way to arm them, and `lint-packs ./packs` (the same doc's author-time gate) failed on that layout with `public [manifest]: no parseable pack.json`.
+- The loader descends through a grouping directory now, up to four levels, skipping dot dirs and `node_modules`. A grouping directory that leads to no pack is still named (`packs: none loaded - no pack.json in public`), and `packs.notPacks` carries it, so "none loaded" always says where it looked.
+
 ### Docs: the refusals a call earns, and the test that keeps them honest
 
 - `docs/cli.md` now lists every refusal code the CLI can emit, with its exit code and the case that earns it - sixteen of them, including `unknown-command` (an unknown verb was documented as `usage`), `pack-empty` (a pack whose entry arms no check, not an empty `--packs` directory) and `graph-out-overwrites` (which fires only when the draft *differs* from the file on disk; the same draft twice is an idempotent write). Each row was earned by running the binary, not by reading it.
