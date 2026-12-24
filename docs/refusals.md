@@ -17,7 +17,7 @@ A refusal is a named code, not a stack trace and not a silent pass. Every code a
 | `undeclared-family` | violation | 2 | a directory holds records but no family declares it |
 | `name-dir-mismatch` | violation | 2 | a family key disagrees with the directory it is declared for |
 | `schema-mismatch` | violation | 2 | a family declares a schema and a record in it carries a different one |
-| `filename-id-mismatch` | violation | 3 | a record's declared id disagrees with its filename stem |
+| `filename-id-mismatch` | violation | 3 | a record's declared id disagrees with its filename stem (the stem is idPrefix + id, so the declared id is the stem without the prefix) |
 | `unparseable-record` | violation | 3 | a .tres file cannot be read as a record: unresolved merge-conflict markers, binary content, or a body with neither a [resource] section nor any field line |
 | `duplicate-record-id` | violation | 3 | two records in one family declare the same id (the filename IS the id, so one id means one record; id-less records are keyed by path and exempt) |
 | `undeclared-edge` | violation | 7 | a field ends _id/_ids and no edge declares it, and it is not literal |

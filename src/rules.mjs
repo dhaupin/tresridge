@@ -498,7 +498,14 @@ export const RULES = [
         const expected = prefix + r.id;
         const stem = stemOf(r.file, ctx.tree.suffix || ctx.tree.reader);
         if (stem !== expected) {
-          out.push({ code: 'filename-id-mismatch', record: r.file, detail: `declared id "${r.id}" under prefix "${prefix}" expects filename stem "${expected}", found "${stem}"` });
+          // The mistake this refusal most often answers is a record that declared the
+          // prefixed form, so the stem it expected is the id plus its own prefix. Naming
+          // the doubled stem without saying which half is wrong sent a reader to rename
+          // the file to `npc_npc_a.tres` - which passes, and carries an id nobody loads.
+          const doubled = prefix && stem === r.id && r.id.startsWith(prefix)
+          out.push({ code: 'filename-id-mismatch', record: r.file, detail: doubled
+            ? `declared id "${r.id}" already carries the prefix "${prefix}" - under this idPrefix the id is the stem WITHOUT it, so "${stem}" declares "${r.id.slice(prefix.length)}" (or the family's idPrefix is wrong)`
+            : `declared id "${r.id}" under prefix "${prefix}" expects filename stem "${expected}", found "${stem}"` });
         }
       }
       return out;

@@ -602,3 +602,9 @@ The docs are the shipped surface and every internal link in them is a claim abou
 
 The content battery resolves all 16 internal links against the permalink set and the 2 anchor links against the headings of the page each names. Mutation-probed both halves: a typo'd anchor (`#the-reader-seem`) and a typo'd page (`/tresridge/specs/`) each fail by name. 55 content checks.
 
+## Round 45 - the prefix law nobody could implement
+
+Walking the docs by hand as a new host: write a family with `idPrefix: "npc_"`, put `id = "npc_a"` in `npcs/npc_a.tres`, and `lint` refuses with "expects filename stem npc_npc_a". SPEC said the filename IS the id and MUST be `id` - so the documented law was unimplementable, and the refusal's advice (rename to `npc_npc_a.tres`) passes while carrying an id nothing loads.
+
+Fixed as a wording law rather than a behavior change: SPEC section 2 row, section 3 law, the measured receipt, `spec/refusals.json` (regenerated into SPEC section 7 and docs/refusals.md), and docs/spec.md all state `idPrefix + id`; the refusal now names which half is wrong. 364 CLI checks (3 new).
+
