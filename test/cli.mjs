@@ -1029,6 +1029,13 @@ try {
       // checking its captures.
       shape('virtualFamilies as a string', { ...base, virtualFamilies: 'f' }, 1);
       shape('virtualFamilies naming an undeclared family', { ...base, virtualFamilies: { s: 'nofam' } }, 1);
+      // An unknown key on a family or an edge is IGNORED by the matcher, which is a rule
+      // that reads less than it says: `idPreifx` left the prefix law off and `requird`
+      // put a dangling ref back on defaults, both with a clean verdict. Baselines have
+      // refused an unknown key since they landed; these two rows now do the same.
+      shape('a family carrying an unknown key', { ...base, families: [{ key: 'f', idPreifx: 'x' }] }, 1);
+      shape('an edge carrying an unknown key', { ...base, edges: [{ family: 'f', field: 'a_id', target: 'f', kind: 'ref', requird: true }] }, 1);
+      shape('an edge carrying a comment key', { ...base, edges: [{ family: 'f', field: 'a_id', target: 'f', kind: 'ref', note: 'why' }] }, 1);
       // A string is iterable, so it was walked per character: 3 bogus findings per letter,
       // which is 6,000 findings for a 2,000-character typo - the real problem buried under
       // noise it generated itself. Exit code alone cannot see that, so this asserts the

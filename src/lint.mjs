@@ -21,6 +21,14 @@ import {
 
 export { KINDS, SCHEMA_VERSION, idsIn, nonIdValues, resolves };
 
+// The keys a family entry and an edge row are read for. A key outside these lists is
+// ignored by the matcher, which is a rule that reads less than it says: `idPreifx`
+// turns a prefix law off and `requird` turns an acknowledgement back on, and both
+// left a clean verdict. Baselines have refused an unknown key since they landed; a
+// family and an edge refuse one for the same reason.
+const FAMILY_KEYS = ['key', 'schema', 'idPrefix'];
+const EDGE_KEYS = ['family', 'field', 'target', 'kind', 'required', 'pattern'];
+
 /** The refusal codes this lint can emit: the registry plus the baseline notes. */
 export const CODES = [...RULES.map((r) => r.code), ...BASELINE_CODES];
 
@@ -80,6 +88,9 @@ export function validateDeclaration(decl, opts = {}) {
         out.push(`edge[${i}] MUST be an object (have: ${JSON.stringify(e)})`);
         return;
       }
+      for (const k of Object.keys(e)) {
+        if (!EDGE_KEYS.includes(k)) out.push(`unknown-rule: edge[${i}] carries an unknown key ${JSON.stringify(k)} (allowed: ${EDGE_KEYS.join(', ')}) - an ignored key is a silent suppression`);
+      }
       if (typeof e.family !== 'string' || !e.family) out.push(`edge[${i}].family MUST be a family key (have: ${JSON.stringify(e.family)})`);
       if (typeof e.field !== 'string' || !e.field) out.push(`edge[${i}].field MUST be a field path (have: ${JSON.stringify(e.field)})`);
     });
@@ -94,6 +105,9 @@ export function validateDeclaration(decl, opts = {}) {
     // A family key IS its directory name. Godot content trees use snake_case
     // (`loot_tables`), so the rule is "identifier-shaped", not "kebab-case" -
     // the kebab rule was an invention the reference tree immediately refused.
+    for (const k of Object.keys(f)) {
+      if (!FAMILY_KEYS.includes(k)) out.push(`unknown-rule: family ${JSON.stringify(f.key)} carries an unknown key ${JSON.stringify(k)} (allowed: ${FAMILY_KEYS.join(', ')}) - an ignored key is a silent suppression`);
+    }
     if (!/^[a-z0-9]+([_-][a-z0-9]+)*$/.test(f?.key || '')) {
       out.push(`family key MUST be an identifier (its directory name): ${JSON.stringify(f?.key)}`);
     }
