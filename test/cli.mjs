@@ -1384,6 +1384,25 @@ export const reader = {
     check('a declared id that disagrees with its stem is still refused', mismatchRun.code === 1 && /filename-id-mismatch/.test(mismatchRun.out), mismatchRun.out.trim());
     check('the mismatch detail names the stem, not the file name', /found "npc_smith"/.test(mismatchRun.out) && !/found "npc_smith\.json"/.test(mismatchRun.out), mismatchRun.out.trim());
 
+    // The prefix law as the docs state it: the filename is `idPrefix + id`, so a record
+    // that declares the prefixed form is refused - and the refusal says which half is
+    // wrong instead of only naming the doubled stem it expected.
+    const doubled = tree({
+      'relations.json': JSON.stringify({ schemaVersion: 1, families: [{ key: 'npcs', schema: 'NpcData', idPrefix: 'npc_' }], edges: [] }),
+      'npcs/npc_smith.tres': 'script_class="NpcData"\nid = "npc_smith"\n',
+    });
+    dirs.push(doubled);
+    const doubledRun = cli(['lint', doubled]);
+    check('a record that declares the prefixed form is refused', doubledRun.code === 1 && /filename-id-mismatch/.test(doubledRun.out), doubledRun.out.trim());
+    check('the refusal says which half is wrong, not only the doubled stem', /already carries the prefix "npc_"/.test(doubledRun.out) && /declares "smith"/.test(doubledRun.out), doubledRun.out.trim());
+    const bareId = tree({
+      'relations.json': JSON.stringify({ schemaVersion: 1, families: [{ key: 'npcs', schema: 'NpcData', idPrefix: 'npc_' }], edges: [] }),
+      'npcs/npc_smith.tres': 'script_class="NpcData"\nid = "smith"\n',
+    });
+    dirs.push(bareId);
+    const bareRun = cli(['lint', bareId]);
+    check('the bare id under the same prefix lints clean', bareRun.code === 0, bareRun.out.trim());
+
     // A prefixed family still infers its prefix from a `.json` stem, not from one
     // ending in `.json` - the same hardcode, one rule over.
     const prefixed = tree({

@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: the prefix law, stated as the tool enforces it
+
+The spec said `filename` MUST be `id` and that a record's identity is its filename stem. Under a family's `idPrefix` the tool has always required the stem to be `idPrefix + id`, because the reference tree's `achievement_bloom_contained.tres` carries id `bloom_contained` - so a reader who implemented the documented law wrote `npcs/npc_a.tres` with `id = "npc_a"` and was refused with "expects filename stem \"npc_npc_a\"", which names the doubled stem and never says which half is wrong. Renaming the file to `npc_npc_a.tres` passes and carries an id nobody loads.
+
+The law is stated where it is enforced: SPEC section 2's `filename` row, the section 3 law, the measured receipt, the refusal vocabulary (regenerated into SPEC section 7 and `docs/refusals.md`), and `docs/spec.md`. The refusal names the mistake now - `declared id "npc_a" already carries the prefix "npc_" - under this idPrefix the id is the stem WITHOUT it, so "npc_a" declares "a" (or the family's idPrefix is wrong)` - and the CLI battery holds both halves: the prefixed declaration is refused with that sentence, the bare id under the same prefix lints clean.
+
 ### Added: every internal docs link is judged
 
 A root-relative link in the docs is the site's own, and nothing compared it to the pages the site publishes: a link to a permalink no page carries was a 404 no build step noticed. The content battery now resolves every internal link in `docs/*.md` against the permalink set, and every anchor against the headings of the page it names - `recipes.md` and `start.md` both link to `/tresridge/cli/#the-reader-seam`, so the heading half judges something real.
