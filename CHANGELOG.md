@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added: the usage block is judged against the parser, both ways
+
+`docs/cli.md` opens with the five command lines a reader copies, and nothing compared them to `COMMAND_FLAGS`. A flag could be dropped from the docs, or a typo could sit in a line a reader pastes, with every gate green. The CLI suite now reads the registry and the fenced block and refuses both directions: a flag the usage block shows and the verb does not accept, and a flag a verb accepts that the docs never show. Mutation-tested - `[--ghost]` on `rules` and a hidden `--hidden` in `COMMAND_FLAGS` each red exactly one check.
+
 ### Changed: the shell, at coreforge 1.10.5, and the lane it renders
 
 `coreforge` 1.10.5 and `prestruct` 1.8.0; the docs deploy lane pins freestruct v1.7.0, keeping this site's per-ref concurrency group across the upstream copy (the reason the update reported a conflict instead of replacing the file).

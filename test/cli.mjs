@@ -377,6 +377,36 @@ try {
       `not emitted: ${[...inSpec].filter((c) => !usage.includes(c)).join(', ')}`);
   }
 
+  // The usage block is what a reader copies. Nothing compared it to the parser, so
+  // a flag could vanish from the docs, or a typo could sit in a line a reader
+  // pastes, with every gate green. Both directions, from COMMAND_FLAGS itself.
+  {
+    const fs = await import('node:fs');
+    const cliSrc = fs.readFileSync(new URL('../bin/cli.mjs', import.meta.url), 'utf8');
+    const docSrc = fs.readFileSync(new URL('../docs/cli.md', import.meta.url), 'utf8');
+    const table = cliSrc.slice(cliSrc.indexOf('const COMMAND_FLAGS = {'));
+    const declared = new Map();
+    for (const m of table.slice(0, table.indexOf('\n};')).matchAll(/(?:^|\n)  '?([a-z-]+)'?: \[([^\]]+)\]/g)) {
+      declared.set(m[1], new Set([...m[2].matchAll(/'(--[a-z-]+|-h)'/g)].map((x) => x[1])));
+    }
+    check('COMMAND_FLAGS parsed', declared.size === 5, `read ${declared.size} verb(s): ${[...declared.keys()].join(', ')}`);
+    const block = /```bash\n([\s\S]*?)```/.exec(docSrc);
+    const shown = new Set();
+    const unknown = [];
+    for (const line of (block ? block[1] : '').split('\n')) {
+      const m = /^npx tresridge ([a-z-]+)(.*)$/.exec(line);
+      if (!m) continue;
+      for (const f of m[2].matchAll(/(?:^|[\s[])(--[a-z-]+|-h)/g)) {
+        shown.add(f[1]);
+        if (!(declared.get(m[1]) ?? new Set()).has(f[1])) unknown.push(`${m[1]} ${f[1]}`);
+      }
+    }
+    check('the usage block shows only flags the verb accepts', shown.size >= 8 && unknown.length === 0,
+      shown.size < 8 ? `read ${shown.size} flag(s) - the scan judged nothing` : `${unknown.join(', ')} - not in COMMAND_FLAGS`);
+    const undocumented = [...declared].flatMap(([verb, flags]) => [...flags].filter((f) => !docSrc.includes(f)).map((f) => `${verb} ${f}`));
+    check('every flag a verb accepts is shown in the docs', undocumented.length === 0, `absent from docs/cli.md: ${undocumented.join(', ')}`);
+  }
+
   // A reader that closes the pipe first is not a crash: `rules | head` used to
   // answer with an uncaught-EPIPE banner over the listing it had already
   // delivered, and the catch dressed EPIPE as a usage code named after the OS.

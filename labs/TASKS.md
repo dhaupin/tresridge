@@ -613,3 +613,7 @@ Walking the docs by hand as a new host: write a family with `idPrefix: "npc_"`, 
 
 Fixed as a wording law rather than a behavior change: SPEC section 2 row, section 3 law, the measured receipt, `spec/refusals.json` (regenerated into SPEC section 7 and docs/refusals.md), and docs/spec.md all state `idPrefix + id`; the refusal now names which half is wrong. 364 CLI checks (3 new).
 
+## Round 47 - the usage block nobody compared
+
+`docs/cli.md` shows five command lines and no gate read them against `COMMAND_FLAGS`. Now both directions: a flag shown and not accepted, and a flag accepted and not shown. `[--ghost]` on `rules` and a hidden `--hidden` each red exactly one check. Suite 364 -> 367 checks (the two new ones plus the registry-parse guard).
+
