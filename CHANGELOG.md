@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: a pack refusal that could not fire, and three nothing named
+
+`lint-packs --deep` carried an `id-library-collision` refusal: a pack check may not re-use a code the core registry owns. It required a core rule code the shared vocabulary does not carry, and every core rule code is in the vocabulary - so the refusal was unreachable, and nothing named it. It is gone; the invariant it guarded is stated where it belongs, by a test that every core rule code is in the vocabulary.
+
+Three refusals the pack layer does emit had no test that named them: `check-code` (a check with no code), `adds-undeclared` (an `adds` row the vocabulary does not carry) and `name-collision` (two packs with one leaf name under different grouping dirs, where the second silently replaced the first in the "seen" map). Each has a fixture now, and the pack battery ends with a census: every `code:` the CLI emits must appear in a test, and the census block excludes itself so it cannot answer itself. Renaming `no-checks` in the tool reds it by name. 97 -> 101 pack checks.
+
 ### Added: the usage block is judged against the parser, both ways
 
 `docs/cli.md` opens with the five command lines a reader copies, and nothing compared them to `COMMAND_FLAGS`. A flag could be dropped from the docs, or a typo could sit in a line a reader pastes, with every gate green. The CLI suite now reads the registry and the fenced block and refuses both directions: a flag the usage block shows and the verb does not accept, and a flag a verb accepts that the docs never show. Mutation-tested - `[--ghost]` on `rules` and a hidden `--hidden` in `COMMAND_FLAGS` each red exactly one check.

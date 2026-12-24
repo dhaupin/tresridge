@@ -17,7 +17,7 @@
 //     nothing runs is a claim with no teeth
 //   - the shipped pack passes its own armed row
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, readdirSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -403,6 +403,40 @@ try {
       r4.code === 1, r4.out);
   }
 
+  // --- the refusals nothing named --------------------------------------------
+  // `check-code`, `name-collision` and `adds-undeclared` were emitted and never
+  // asserted, and `id-library-collision` could not fire at all: it required a core
+  // rule code the shared vocabulary does not carry, and every core code is in it.
+  {
+    const root = tmp();
+    makePack({
+      root, name: 'codeless',
+      entry: "export const checks = [{ id: 'codeless/x', severity: 'violation', scope: 'tree', run() { return []; } }]\n",
+    });
+    const r = cli(['lint-packs', join(root, 'public'), '--json']);
+    const parsed = JSON.parse(r.out);
+    check('lint-packs refuses a check that carries no code',
+      parsed.violations.some((v) => v.code === 'check-code' && v.pack === 'codeless'), r.out);
+
+    const root2 = tmp();
+    makePack({ root: root2, name: 'declares-adds', manifest: { adds: ['not-in-the-vocabulary'] },
+      entry: "export const checks = [{ id: 'declares-adds/x', code: 'duplicate-record-id', severity: 'violation', scope: 'tree', run() { return []; } }]\n" });
+    const r2 = cli(['lint-packs', join(root2, 'public'), '--json']);
+    const p2 = JSON.parse(r2.out);
+    check('lint-packs warns about an "adds" code the vocabulary does not carry',
+      (p2.warnings || []).some((w) => w.code === 'adds-undeclared' && /not-in-the-vocabulary/.test(w.detail)), r2.out);
+
+    // Two packs with one leaf name, in different grouping dirs: the tree holds both,
+    // and the second would have overwritten the first in the "seen" map silently.
+    const root3 = tmp();
+    makePack({ root: join(root3, 'a'), name: 'same-name' });
+    makePack({ root: join(root3, 'b'), name: 'same-name' });
+    const r3 = cli(['lint-packs', root3, '--json']);
+    const p3 = JSON.parse(r3.out);
+    check('lint-packs refuses two packs with one name',
+      p3.violations.some((v) => v.code === 'name-collision' && /also declared by/.test(v.detail)), r3.out);
+  }
+
   // --- the shipped pack's armed row -----------------------------------------
   {
     const r = node([join(ROOT, 'packs', 'public', 'godot-shapes', 'test', 'fixtures', 'run.mjs')]);
@@ -476,6 +510,34 @@ try {
       checksOf(await loadPackDir(bare, 'bare-array')).length === 1, String(checksOf(await loadPackDir(bare, 'bare-array')).length));
     check('a default export without checks falls back to the named one',
       checksOf(await loadPackDir(named, 'named-only')).length === 1, String(checksOf(await loadPackDir(named, 'named-only')).length));
+  }
+  // --- a core rule code is a refusal code ------------------------------------
+  // `lint-packs` used to carry a pack-level census of this: a check code that is a
+  // core rule code and not in the shared vocabulary. Every core code is in it, so
+  // the census could not fire. The invariant is stated here instead, once.
+  {
+    const { RULES } = await import('../src/rules.mjs');
+    const { VOCABULARY } = await import('../src/vocabulary.mjs');
+    const missing = RULES.map((r) => r.code).filter((c) => !VOCABULARY.includes(c));
+    check('every core rule code is in the shared refusal vocabulary', missing.length === 0, missing.join(', '));
+    check('the core registry is not empty', RULES.length >= 10, String(RULES.length));
+  }
+
+  // --- every refusal the CLI emits is named by a test ------------------------
+  // A code that no test names can stop firing with the battery green: the four
+  // above were in exactly that state, and one of them could not fire at all.
+  {
+    const src = readFileSync(CLI, 'utf8');
+    const emitted = [...new Set([...src.matchAll(/code: '([a-z][a-z-]*)'/g)].map((m) => m[1]))];
+    check("the census read the CLI's refusal codes", emitted.length >= 10, String(emitted.length));
+    // This file's own assertions count, but the census block does not: it names
+    // the codes it reads, so reading itself would answer itself.
+    const mine = readFileSync(fileURLToPath(import.meta.url), 'utf8').split('// --- every refusal the CLI emits')[0];
+    const tests = [mine, ...readdirSync(join(ROOT, 'test'))
+      .filter((n) => n.endsWith('.mjs') && n !== 'packs.mjs')
+      .map((n) => readFileSync(join(ROOT, 'test', n), 'utf8'))].join('\n');
+    const unnamed = emitted.filter((c) => !tests.includes(c));
+    check('every refusal code the CLI emits is named by a test', unnamed.length === 0, unnamed.join(', '));
   }
 } finally {
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
