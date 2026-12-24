@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: an unknown key on a family or an edge was ignored
+
+`{"key": "items", "idPreifx": "item_"}` left the prefix law off, and `{"field": "home_zone_id", "requird": true}` handed a dangling ref back to the defaults - both with a clean verdict. Baselines have refused an unknown key since they landed ("an ignored key is a silent suppression"); a family entry and an edge row did not.
+
+`validateDeclaration` now refuses an unknown key on either row by name and lists the keys the matcher reads (`unknown-rule`, exit 1). The graph draft writes only keys from those lists, so a draft still validates.
+
 ### Fixed: a docs JSON example nobody checked
 
 `docs/cli.md` publishes the refusal object a `--json` call prints, and no gate read it: the snippet could name `{"cod": ..., "hnts": []}` - keys this build never emits - and the whole battery stayed green. A reader writing a parser against that example built on a shape that does not exist.

@@ -47,6 +47,8 @@ A **family** is one directory of records bound to one schema. It is the unit tha
 | `idPrefix` | OPTIONAL string. The id stem (`npc_`), or empty for bare ids. When present, `filename` MUST carry it (section 3) |
 | `filename` | MUST be `id` in v1 - the filename IS the id. This is the authoring law, made checkable |
 
+A key the matcher does not read is refused by name, on a family entry and on an edge row alike: `idPreifx` leaves the prefix law off and `requird` hands a dangling ref back to the defaults, and both used to leave a clean verdict behind them. An ignored key is a rule that reads less than it says.
+
 **Receipts per frozen row.** Every row cites the engine evidence it mirrors, so "conforming to the spec" and "what one repo does" never blur. Engine: the reference deployment's probe, `scripts/tresridge_probe.mjs` @ 2026-11-17:
 
 - `key` MUST match its directory — measured: 55 families, every directory named for its family. The one mismatch class found was four id-less `roots/*/environment.tres` collapsing on stem (fixed by path-keying: an id-less record's key is its path, so two of them are two records).

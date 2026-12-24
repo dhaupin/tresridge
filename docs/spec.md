@@ -34,6 +34,8 @@ A family is one directory of records bound to one schema. Three optional fields,
 
 A mixed family is a real thing: one directory whose records carry different schemas declares no schema, and each record's own declaration stands.
 
+A key the matcher does not read is refused by name (`unknown-rule`), on a family entry and on an edge row alike, because a key nobody reads is a rule that reads less than it says: `idPreifx` leaves the prefix law off, `requird` hands a dangling ref back to the defaults, and both used to leave a clean verdict behind them.
+
 ## The record
 
 The body of a record is host-owned in full. Exactly one law is shared:

@@ -586,3 +586,9 @@ Why the shell's gate missed it: coreforge's TEST REACH reads `test_*.py` and `*.
 
 `scripts/check-docs.mjs` now runs `lint <missing> --json`, takes the object the build actually prints, and requires every docs block that publishes a refusal to match it: the key paths at every depth, the `code`, and the exit status. It refuses an empty answer too (the contract page must publish one). Four mutations, four refusals: `cod` (shape), `exit: 1` (exit), a removed snippet (missing), and the honest tree green.
 
+## Round 43 - an unknown key on a family or an edge
+
+The declaration refused an unknown key on a baseline row and nowhere else. `{"key":"items","idPreifx":"item_"}` passed with the prefix law off, and an edge carrying `requird` passed with a dangling ref back on the defaults - `npm run check` green both times.
+
+`validateDeclaration` refuses an unknown key on a family entry and on an edge row, naming the keys the matcher reads. Probed the directions that could hide a defect and found them sound: a misspelled `edges` list, a misspelled edge `kind`, and a misspelled edge `target` were all refused already; `required: false` still downgrades a dangling ref to a warning; a `graph` draft carries only read keys. 357 CLI checks.
+
