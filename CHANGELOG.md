@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: the route check read one direction
+
+The content battery compared `site.config.js` routes to `web/src/pages/routes.jsx` and required a page component for every route. It never read the other way, so a page added to the router alone shipped with no prerendered HTML, no sitemap row and no per-page description while the check kept passing. Both directions are compared now, and every route must carry a title and a description. Probed: a `/ghost` page in `routes.jsx` fails with the path named.
+
 ### Fixed: a pack refusal that could not fire, and three nothing named
 
 `lint-packs --deep` carried an `id-library-collision` refusal: a pack check may not re-use a code the core registry owns. It required a core rule code the shared vocabulary does not carry, and every core rule code is in the vocabulary - so the refusal was unreachable, and nothing named it. It is gone; the invariant it guarded is stated where it belongs, by a test that every core rule code is in the vocabulary.
