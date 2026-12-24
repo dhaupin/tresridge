@@ -617,3 +617,7 @@ Fixed as a wording law rather than a behavior change: SPEC section 2 row, sectio
 
 `docs/cli.md` shows five command lines and no gate read them against `COMMAND_FLAGS`. Now both directions: a flag shown and not accepted, and a flag accepted and not shown. `[--ghost]` on `rules` and a hidden `--hidden` each red exactly one check. Suite 364 -> 367 checks (the two new ones plus the registry-parse guard).
 
+## Round 50 - the pack refusal that could not fire
+
+`lint-packs --deep` carried `id-library-collision`: a check code that is a core rule code and not in the shared vocabulary. Every core rule code is in the vocabulary, so the branch was unreachable and no test named it. Removed; the invariant is now one test in the pack battery. `check-code`, `adds-undeclared` and `name-collision` were emitted and unnamed - each has a fixture. The battery ends with a census: every `code:` the CLI emits must appear in a test, with the census block excluded from its own scan. Mutation-probed: renaming `no-checks` reds it by name. 367 CLI, 101 pack, 55 content checks honest.
+
