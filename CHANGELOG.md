@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: `baseline-unmatched` printed `-> ""` instead of why
+
+A baseline row that carries a `field` matcher and matches nothing printed `WARN baseline-unmatched <record> .<field> -> ""` - an arrow pointing at the empty string, which reads as a ref that resolved to nothing - and dropped the detail, the sentence that says to retire the row. A warning with a field and no target now prints the detail; a warning that does point at a target keeps the arrow.
+
 ### Fixed: an unknown key on a family or an edge was ignored
 
 `{"key": "items", "idPreifx": "item_"}` left the prefix law off, and `{"field": "home_zone_id", "requird": true}` handed a dangling ref back to the defaults - both with a clean verdict. Baselines have refused an unknown key since they landed ("an ignored key is a silent suppression"); a family entry and an edge row did not.

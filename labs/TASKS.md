@@ -592,3 +592,7 @@ The declaration refused an unknown key on a baseline row and nowhere else. `{"ke
 
 `validateDeclaration` refuses an unknown key on a family entry and on an edge row, naming the keys the matcher reads. Probed the directions that could hide a defect and found them sound: a misspelled `edges` list, a misspelled edge `kind`, and a misspelled edge `target` were all refused already; `required: false` still downgrades a dangling ref to a warning; a `graph` draft carries only read keys. 357 CLI checks.
 
+## Round 43b - the arrow that pointed at nothing
+
+Walking the baseline promises: expiry returns the refusal (`baseline-expired`, exit 1), a live row excuses (exit 0), an unmatched row is reported. The third one printed `-> ""` when the row carried a field matcher - an arrow at the empty string - and dropped the reason. A field-without-target warning now prints the detail; a real target keeps the arrow. Three CLI checks, 361 total.
+

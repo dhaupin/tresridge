@@ -1074,6 +1074,21 @@ try {
         expectCode('an expired row and an unmatched row with one reason both report', twins, 1);
         check('the expired twin is reported', /baseline-expired/.test(twins.out), twins.out.trim());
         check('the unmatched twin is reported too', /baseline-unmatched/.test(twins.out), twins.out.trim());
+        // The row has a field matcher and no target. The line printed `-> ""`, which
+        // reads as a ref that resolved to the empty string, and dropped the reason.
+        check('an unmatched row with a field prints no empty arrow', !/-> ""/.test(twins.out), twins.out.trim());
+        check('an unmatched row prints the reason it gave', /retire it: same words/.test(twins.out), twins.out.trim());
+        // The other half of the fix: a warning that does point at a target keeps the
+        // arrow, because that column is the one a reader follows to the bad id.
+        const optional = cli(['lint', make({
+          ...broken,
+          'relations.json': JSON.stringify({
+            ...JSON.parse(DECL),
+            edges: JSON.parse(DECL).edges.map((e) => (e.field === 'home_zone_id' ? { ...e, required: false } : e)),
+          }),
+        })]);
+        expectCode('an optional dangling ref is a warning, not a refusal', optional, 0);
+        check('an optional dangling ref still points at its target', /-> "zn_missing"/.test(optional.out), optional.out.trim());
       }
       // A `*` in a record glob stayed inside one path segment... it did not: it was
       // `.*`, so `npcs/*.tres` - a row every reader takes as "the files in npcs/" -

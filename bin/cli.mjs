@@ -645,9 +645,15 @@ try {
       console.log(`tresridge lint: ${result.families} families, ${result.records} records, ${result.edges} edges`);
       printRulesReport();
       printPackReport();
-        printFindings(result.warnings, 'WARN', (w) => (w.field
-          ? `  WARN  ${w.code}  ${w.record} .${w.field} -> "${w.target || ''}"`
-          : `  WARN  ${w.code}  ${w.record}  ${w.detail}`));
+        // The arrow points at a target. A warning with a field and no target
+        // (`baseline-unmatched`) printed `-> ""`, which reads as a ref that resolved
+        // to the empty string, and dropped the detail - the sentence that says to
+        // retire the row.
+        printFindings(result.warnings, 'WARN', (w) => {
+          if (!w.field) return `  WARN  ${w.code}  ${w.record}  ${w.detail}`;
+          if (w.target === undefined || w.target === null || w.target === '') return `  WARN  ${w.code}  ${w.record} .${w.field}  ${w.detail}`;
+          return `  WARN  ${w.code}  ${w.record} .${w.field} -> "${w.target}"`;
+        });
         printFindings(result.violations, 'FAIL', (v) => `  FAIL  ${v.code}  ${v.record}${v.field ? ' .' + v.field : ''}  ${v.detail}`);
       console.log(`  ${result.violations.length} violation(s), ${result.warnings.length} warning(s)`);
     }
