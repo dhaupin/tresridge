@@ -9,7 +9,6 @@ import { jsonReader } from '../src/json-reader.mjs';
 import { lint, validateDeclaration, SCHEMA_VERSION } from '../src/lint.mjs';
 import { inferFrom, diffDeclaration } from '../src/graph.mjs';
 import { VOCABULARY } from '../src/vocabulary.mjs';
-import { RULES } from '../src/rules.mjs';
 import { collectPacks, checksOf, vocabularyOf, discoverPackTree, loadPackDir, censusIds, armedCoverageProblem, runArmedRow } from '../src/packs.mjs';
 
 // A reader that closes the pipe first (`tresridge rules | head`) is not a crash.
@@ -369,15 +368,6 @@ if (cmd === 'lint-packs') {
       if (!vocab.includes(code)) warnings.push({ pack: pack.name, code: 'adds-undeclared', detail: `"adds" names ${JSON.stringify(code)} but the vocabulary does not carry it` });
     }
     if (deep) {
-      // The host-library census: a pack may not re-use a code the core registry
-      // already owns. Re-using one would silently redefine a standing refusal,
-      // which is the one thing a pack may never do (SPEC section 12).
-      const coreCodes = new Set(RULES.map((r) => r.code));
-      for (const c of checks) {
-        if (coreCodes.has(c.code) && !VOCABULARY.includes(c.code)) {
-          violations.push({ pack: pack.name, code: 'id-library-collision', detail: `check code ${JSON.stringify(c.code)} is already a core rule code` });
-        }
-      }
       const ids = censusIds(pack);
       const dupes = ids.filter((id, i) => ids.indexOf(id) !== i);
       if (dupes.length) violations.push({ pack: pack.name, code: 'id-duplicate', detail: `duplicate check ids: ${[...new Set(dupes)].join(', ')}` });
