@@ -15,7 +15,7 @@ This page is the working summary. The normative source is [`spec/SPEC.md`](https
 ```text
 <tree-root>/
   <family>/          # one directory per family
-    <id>.tres        # the filename IS the id
+    <idPrefix><id>.tres   # the filename IS the id: idPrefix + id
   relations.json     # the declaration: families and edges
 ```
 
@@ -30,7 +30,7 @@ A family is one directory of records bound to one schema. Three optional fields,
 | `key` | the directory name, and it must match it |
 | `schema` | the schema its records declare; a mixed family declares none |
 | `idPrefix` | the id stem, when the host uses one |
-| filename | is the id, always |
+| filename | is the id, always: `idPrefix + id`, so the id a record declares is the stem without the prefix |
 
 A mixed family is a real thing: one directory whose records carry different schemas declares no schema, and each record's own declaration stands.
 
@@ -40,7 +40,7 @@ A key the matcher does not read is refused by name (`unknown-rule`), on a family
 
 The body of a record is host-owned in full. Exactly one law is shared:
 
-> The filename IS the id. A record whose declared id disagrees with its filename is a load refuse, not a silent success.
+> The filename IS the id. Under a family's `idPrefix` the declared id is the stem without the prefix - `achievement_bloom_contained.tres` carries id `bloom_contained` - so a record that declares the prefixed form is refused by name rather than quietly expected at a doubled filename. A record whose declared id disagrees with its filename is a load refuse, not a silent success.
 
 Two corollaries follow. Two records with one id are refused as `duplicate-record-id`, and an id-less record is keyed by its path so two of them stay two records. A file that cannot be read as a record is refused as `unparseable-record`, never read as an empty one.
 

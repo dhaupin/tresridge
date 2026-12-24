@@ -28,7 +28,7 @@
       "code": "filename-id-mismatch",
       "severity": "violation",
       "section": "3",
-      "detail": "a record's declared id disagrees with its filename stem"
+      "detail": "a record's declared id disagrees with its filename stem (the stem is idPrefix + id, so the declared id is the stem without the prefix)"
     },
     {
       "code": "unparseable-record",

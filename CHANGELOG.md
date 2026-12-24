@@ -11,6 +11,11 @@ All notable changes to this project are documented here. The format is based on
 `coreforge` 1.10.5 and `prestruct` 1.8.0; the docs deploy lane pins freestruct v1.7.0, keeping this site's per-ref concurrency group across the upstream copy (the reason the update reported a conflict instead of replacing the file).
 
 The upgrade also made the doctor name what it had never compared: `LANE: the publish lane is not the lane this coreforge renders`. `publish.yml` had drifted from the renderer, so the release lane was running a script nobody renders any more - a workspace install run inside a member directory, a publish that could not tell an idempotent re-cut from a real refusal, and a pack step that could build an empty `dist/`. `coreforge publish declare` rewrote it from the declaration; `publish declare --check` and the doctor's `RELEASE LANE` gate both pass now, and the check battery is unchanged at 364 CLI checks and 55 content checks.
+### Fixed: the prefix law, stated as the tool enforces it
+
+The spec said `filename` MUST be `id` and that a record's identity is its filename stem. Under a family's `idPrefix` the tool has always required the stem to be `idPrefix + id`, because the reference tree's `achievement_bloom_contained.tres` carries id `bloom_contained` - so a reader who implemented the documented law wrote `npcs/npc_a.tres` with `id = "npc_a"` and was refused with "expects filename stem \"npc_npc_a\"", which names the doubled stem and never says which half is wrong. Renaming the file to `npc_npc_a.tres` passes and carries an id nobody loads.
+
+The law is stated where it is enforced: SPEC section 2's `filename` row, the section 3 law, the measured receipt, the refusal vocabulary (regenerated into SPEC section 7 and `docs/refusals.md`), and `docs/spec.md`. The refusal names the mistake now - `declared id "npc_a" already carries the prefix "npc_" - under this idPrefix the id is the stem WITHOUT it, so "npc_a" declares "a" (or the family's idPrefix is wrong)` - and the CLI battery holds both halves: the prefixed declaration is refused with that sentence, the bare id under the same prefix lints clean.
 
 ### Added: every internal docs link is judged
 

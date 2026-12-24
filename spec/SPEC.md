@@ -45,7 +45,7 @@ A **family** is one directory of records bound to one schema. It is the unit tha
 | `key` | an identifier (its directory name). MUST match its directory name (mismatch = load refuse, never silent success) |
 | `schema` | OPTIONAL. The schema identity its records declare (a `class_name`). Declaring one asserts every record carries it; a **mixed family** (the reference tree's `balance/` holds ten) declares none, and the record's own schema stands |
 | `idPrefix` | OPTIONAL string. The id stem (`npc_`), or empty for bare ids. When present, `filename` MUST carry it (section 3) |
-| `filename` | MUST be `id` in v1 - the filename IS the id. This is the authoring law, made checkable |
+| `filename` | MUST be `idPrefix + id` in v1 - the filename IS the id, and a family's prefix is part of it, so the id a record declares is the stem *without* the prefix. This is the authoring law, made checkable |
 
 A key the matcher does not read is refused by name, on a family entry and on an edge row alike: `idPreifx` leaves the prefix law off and `requird` hands a dangling ref back to the defaults, and both used to leave a clean verdict behind them. An ignored key is a rule that reads less than it says.
 
@@ -53,14 +53,14 @@ A key the matcher does not read is refused by name, on a family entry and on an 
 
 - `key` MUST match its directory — measured: 55 families, every directory named for its family. The one mismatch class found was four id-less `roots/*/environment.tres` collapsing on stem (fixed by path-keying: an id-less record's key is its path, so two of them are two records).
 - `schema` MUST match the record's — measured: 67 schemas carry a `class_name`; the record declares it via `script_class` in the `.tres` header.
-- `filename == id` — measured: lint-enforced for the prefixed families; the id-less `roots/*` records are keyed by path, the one acknowledged exception.
+- `filename == idPrefix + id` — measured: lint-enforced for the prefixed families (`achievement_bloom_contained.tres` carries id `bloom_contained` under prefix `achievement_`); the id-less `roots/*` records are keyed by path, the one acknowledged exception.
 - `idPrefix` — measured: the runtime registry reserves `itm_`/`skl_`/`zn_`/`qst_`/`fct_`; the authoring baseline mandates `item_`/`zone_`/`quest_`/`faction_`. **These two disagree, and v1 does not pick a winner** (section 10, MIGRATION-NOTE): the prefix is host-owned, and the spec records whatever the host ships.
 
 ## 3. The record (host-owned, with one shared law)
 
 The body of a record is **host-owned in full**: its fields, its types, its values are the host's schema and never this spec's business. Exactly one law is shared:
 
-> **The filename IS the id.** A record's identity is its filename stem. A record whose declared id disagrees with its filename is a load refuse, not a silent success.
+> **The filename IS the id.** A record's identity is its filename stem. Under a family's `idPrefix` the declared id is the stem without the prefix, so the filename is `idPrefix + id` - a record that declares the prefixed form (`npc_a` under `npc_`) is refused by name, not quietly expected at `npc_npc_a.tres`. A record whose declared id disagrees with its filename is a load refuse, not a silent success.
 
 This is the single fact every consumer (loader, docs, site, lint) needs and none of them may restate. Everything else about the record is the host's.
 
@@ -122,7 +122,7 @@ A conforming lint refuses with a one-line error naming the record, the field, an
 | `undeclared-family` | violation | 2 | a directory holds records but no family declares it |
 | `name-dir-mismatch` | violation | 2 | a family key disagrees with the directory it is declared for |
 | `schema-mismatch` | violation | 2 | a family declares a schema and a record in it carries a different one |
-| `filename-id-mismatch` | violation | 3 | a record's declared id disagrees with its filename stem |
+| `filename-id-mismatch` | violation | 3 | a record's declared id disagrees with its filename stem (the stem is idPrefix + id, so the declared id is the stem without the prefix) |
 | `unparseable-record` | violation | 3 | a .tres file cannot be read as a record: unresolved merge-conflict markers, binary content, or a body with neither a [resource] section nor any field line |
 | `duplicate-record-id` | violation | 3 | two records in one family declare the same id (the filename IS the id, so one id means one record; id-less records are keyed by path and exempt) |
 | `undeclared-edge` | violation | 7 | a field ends _id/_ids and no edge declares it, and it is not literal |
