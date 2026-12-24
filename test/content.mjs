@@ -59,6 +59,17 @@ const routes = read('web/src/pages/routes.jsx');
 const paths = [...config.matchAll(/path:\s*'(\/[a-z-]*)'/g)].map((m) => m[1]);
 const routed = new Set([...routes.matchAll(/path:\s*'([^']+)'/g)].map((m) => m[1]));
 for (const path of paths) check(`route ${path} has a page component`, routed.has(path), 'web/src/pages/routes.jsx');
+// The other direction was the silent one: a page the router renders and the
+// config never lists ships with no prerendered HTML, no sitemap row and no
+// description, and the check above still passes because it only reads config -> router.
+const unrouted = [...routed].filter((p) => !paths.includes(p));
+check('every page the router renders is a route the config lists', unrouted.length === 0, `absent from site.config.js routes: ${unrouted.join(', ')}`);
+const routesBlock = config.slice(config.indexOf('\n  routes: ['), config.indexOf('\n  notFound:'));
+for (const path of paths) {
+  const at = routesBlock.indexOf(`path: '${path}'`);
+  const block = routesBlock.slice(at, routesBlock.indexOf('},', at));
+  check(`route ${path} carries a title and a description`, /title: '[^']+'/.test(block) && /description:\s*\n?\s*'[^']+'/.test(block), block.trim().split('\n').slice(0, 2).join(' '));
+}
 const pages = readdirSync(join(ROOT, 'web/src/pages')).filter((f) => f.endsWith('.jsx') && !['layout.jsx', 'shell.jsx', 'routes.jsx'].includes(f));
 for (const file of pages) {
   const name = file.replace('.jsx', '');

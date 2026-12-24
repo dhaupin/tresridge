@@ -621,3 +621,7 @@ Fixed as a wording law rather than a behavior change: SPEC section 2 row, sectio
 
 `lint-packs --deep` carried `id-library-collision`: a check code that is a core rule code and not in the shared vocabulary. Every core rule code is in the vocabulary, so the branch was unreachable and no test named it. Removed; the invariant is now one test in the pack battery. `check-code`, `adds-undeclared` and `name-collision` were emitted and unnamed - each has a fixture. The battery ends with a census: every `code:` the CLI emits must appear in a test, with the census block excluded from its own scan. Mutation-probed: renaming `no-checks` reds it by name. 367 CLI, 101 pack, 55 content checks honest.
 
+## Round 51 - the route check read one direction
+
+tresridge's content battery required a page component for every config route and never the reverse, so a router-only page shipped without HTML, a sitemap row or a description with the battery green. Both directions compared now, each route must carry a title and a description, and a `/ghost` router page fails by name. 67 content checks honest (was 55 at the last count of this file - the battery grew with the round 50 work).
+
