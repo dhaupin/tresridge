@@ -83,6 +83,54 @@ for (const sheet of ['web/src/styles.css', 'web/src/content.css', 'web/src/theme
   }
 }
 
+// -- every internal link lands on a page this site publishes
+// A root-relative link is the site's own: if no page carries that permalink the
+// reader gets a 404, and neither the Jekyll build nor any gate noticed. An
+// anchor is the same claim about a heading, on this page or on another -
+// `recipes.md` and `start.md` both link to `/tresridge/cli/#the-reader-seam`.
+{
+  const base = /^baseurl:\s*(\S+)/m.exec(read('docs/_config.yml'))?.[1];
+  check('docs/_config.yml declares a baseurl', !!base, 'docs/_config.yml');
+  const slug = (h) => h.trim().toLowerCase()
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/[^\w\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  const permalink = (file, text) => {
+    const declared = /^permalink:\s*(\S+)/m.exec(text)?.[1];
+    const stem = declared ?? file.replace(/^docs\//, '').replace(/\.md$/, '');
+    return `/${stem.replace(/^\/+|\/+$/g, '')}/`;
+  };
+  const docsFiles = readdirSync(join(ROOT, 'docs')).filter((f) => f.endsWith('.md'));
+  const docsPages = docsFiles.map((f) => ({ file: `docs/${f}`, text: read(`docs/${f}`) }));
+  const headings = (text) => new Set([...text.matchAll(/^#{1,6}\s+(.*)$/gm)].map((m) => slug(m[1])));
+  const pages = new Map(docsPages.map((d) => [permalink(d.file, d.text), d]));
+  const broken = [];
+  let seen = 0;
+  let anchored = 0;
+  for (const { file, text } of docsPages) {
+    const own = permalink(file, text);
+    for (const m of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+      const href = m[1];
+      if (/^https?:|^mailto:/.test(href)) continue;
+      const [raw, anchor] = href.split('#');
+      const path = raw.startsWith('{{') ? /'([^']+)'/.exec(raw)?.[1] : raw;
+      if (path && !path.startsWith('/')) continue;
+      seen++;
+      const target = path ? (path.startsWith(base) ? (path.slice(base.length) || '/') : path) : own;
+      const key = target.endsWith('/') ? target : `${target}/`;
+      const page = pages.get(key);
+      if (!page) { broken.push(`${file}: ${href} is not a page`); continue; }
+      if (!anchor) continue;
+      anchored++;
+      if (!headings(page.text).has(anchor)) broken.push(`${file}: ${href} names no heading`);
+    }
+  }
+  check('the docs carry internal links to judge', seen >= 10, `read ${seen}`);
+  check('the docs carry at least one anchor link', anchored >= 1, `read ${anchored}`);
+  check('every internal link lands on a page this site publishes', broken.length === 0, broken.join(', '));
+}
+
 // -- the tier CI runs is the tier a contributor runs
 // `site:check` called `coreforge check` and CI calls `site:check`, so the 11
 // opt-in gates ran in no lane at all - ACTION PINS among them, the gate that
