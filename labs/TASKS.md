@@ -602,3 +602,9 @@ The docs are the shipped surface and every internal link in them is a claim abou
 
 The content battery resolves all 16 internal links against the permalink set and the 2 anchor links against the headings of the page each names. Mutation-probed both halves: a typo'd anchor (`#the-reader-seem`) and a typo'd page (`/tresridge/specs/`) each fail by name. 55 content checks.
 
+## Round 46 - coreforge 1.10.5 and the lane nobody rendered
+
+1.10.4 -> 1.10.5 in both repos (prestruct 1.8.0 rides; docs lane pins freestruct v1.7.0). Both updates reported `docs-deploy.yml` as a conflict, which is correct: the site's per-ref concurrency group must survive the upstream copy that still says `group: "pages"`.
+
+1.10.5 also added a doctor line that compares the publish lane to what the renderer produces. tresridge's `publish.yml` failed it: it installed inside a workspace member, could not tell an idempotent re-cut from a publish refusal, and packed before the prepublish hook ran. `publish declare` rewrote it; `publish declare --check` and `RELEASE LANE` pass. backstruct: no publishers declared, so `LANE: none` and nothing to render.
+

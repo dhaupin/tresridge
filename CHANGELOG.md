@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed: the shell, at coreforge 1.10.5, and the lane it renders
+
+`coreforge` 1.10.5 and `prestruct` 1.8.0; the docs deploy lane pins freestruct v1.7.0, keeping this site's per-ref concurrency group across the upstream copy (the reason the update reported a conflict instead of replacing the file).
+
+The upgrade also made the doctor name what it had never compared: `LANE: the publish lane is not the lane this coreforge renders`. `publish.yml` had drifted from the renderer, so the release lane was running a script nobody renders any more - a workspace install run inside a member directory, a publish that could not tell an idempotent re-cut from a real refusal, and a pack step that could build an empty `dist/`. `coreforge publish declare` rewrote it from the declaration; `publish declare --check` and the doctor's `RELEASE LANE` gate both pass now, and the check battery is unchanged at 364 CLI checks and 55 content checks.
+
 ### Added: every internal docs link is judged
 
 A root-relative link in the docs is the site's own, and nothing compared it to the pages the site publishes: a link to a permalink no page carries was a 404 no build step noticed. The content battery now resolves every internal link in `docs/*.md` against the permalink set, and every anchor against the headings of the page it names - `recipes.md` and `start.md` both link to `/tresridge/cli/#the-reader-seam`, so the heading half judges something real.
