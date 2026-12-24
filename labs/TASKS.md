@@ -596,3 +596,9 @@ The declaration refused an unknown key on a baseline row and nowhere else. `{"ke
 
 Walking the baseline promises: expiry returns the refusal (`baseline-expired`, exit 1), a live row excuses (exit 0), an unmatched row is reported. The third one printed `-> ""` when the row carried a field matcher - an arrow at the empty string - and dropped the reason. A field-without-target warning now prints the detail; a real target keeps the arrow. Three CLI checks, 361 total.
 
+## Round 44 - the link that lands nowhere
+
+The docs are the shipped surface and every internal link in them is a claim about a page the site publishes. Nothing compared the two: a root-relative link to a permalink no page carries, or an anchor no heading carries, was a 404 the Jekyll build does not see.
+
+The content battery resolves all 16 internal links against the permalink set and the 2 anchor links against the headings of the page each names. Mutation-probed both halves: a typo'd anchor (`#the-reader-seem`) and a typo'd page (`/tresridge/specs/`) each fail by name. 55 content checks.
+

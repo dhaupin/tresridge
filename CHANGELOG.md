@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added: every internal docs link is judged
+
+A root-relative link in the docs is the site's own, and nothing compared it to the pages the site publishes: a link to a permalink no page carries was a 404 no build step noticed. The content battery now resolves every internal link in `docs/*.md` against the permalink set, and every anchor against the headings of the page it names - `recipes.md` and `start.md` both link to `/tresridge/cli/#the-reader-seam`, so the heading half judges something real.
+
 ### Fixed: `baseline-unmatched` printed `-> ""` instead of why
 
 A baseline row that carries a `field` matcher and matches nothing printed `WARN baseline-unmatched <record> .<field> -> ""` - an arrow pointing at the empty string, which reads as a ref that resolved to nothing - and dropped the detail, the sentence that says to retire the row. A warning with a field and no target now prints the detail; a warning that does point at a target keeps the arrow.
