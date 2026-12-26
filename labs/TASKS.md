@@ -625,3 +625,7 @@ Fixed as a wording law rather than a behavior change: SPEC section 2 row, sectio
 
 tresridge's content battery required a page component for every config route and never the reverse, so a router-only page shipped without HTML, a sitemap row or a description with the battery green. Both directions compared now, each route must carry a title and a description, and a `/ghost` router page fails by name. 67 content checks honest (was 55 at the last count of this file - the battery grew with the round 50 work).
 
+## Round 52 - a refusal could cite a section the spec does not have
+
+`spec/refusals.json` carries a `section` per code, copied into the spec's section 7 table and `docs/refusals.md`. Both regenerate from the JSON, so nothing compared the number with the headings in `spec/SPEC.md`: section 15 rendered in two tables with every gate green. `check-vocabulary.mjs` now reads the `## N.` headings (with a scan floor of 10) and refuses a code citing any other number. Probed by hand: `undeclared-family -> 15` rc=1. `npm test` clean.
+
