@@ -101,6 +101,11 @@ value: `--decl ""` is refused, and `--decl=relations.json` is answered with
 ``--decl takes its value as `--decl <value>`, not `--decl=<value>` `` rather than
 "unknown flag" beside a list that contains `--decl`.
 
+A value flag is stated once. The parser reads the first occurrence, so `--decl a --decl b`
+judged `a` and never read `b`, and printed a clean run for a file the caller may not have
+meant. A second value for the same flag is a usage error naming both, at exit `2`, with no
+verdict printed; a switch (`--json`, `--all`, `--deep`) carries no value and may repeat.
+
 A `--rules` or `--reader` module that throws while loading is refused the same way
 (`rules-invalid`, `reader-invalid`) rather than escaping as a Node stack trace. A
 reader that throws while it *walks* or *parses* is refused as `reader-invalid`
