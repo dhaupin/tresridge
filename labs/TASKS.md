@@ -640,3 +640,7 @@ Last round's section gate read `spec/refusals.json` only; the packs carry the sa
 
 Planted a second pack under `packs/public/` with `refusals.json` = `{ "codes": [ `: `check-vocabulary.mjs` printed `vocabulary consistent: 15 codes` and exited 0, because the parse sat inside a catch whose comment ("a pack without a vocabulary declares nothing") described a different case. Only a count floor noticed, and one good pack satisfied it. The scan now filters to directories (`.gitkeep` had been producing an `ENOTDIR` problem the old catch hid), names a file it cannot read, and refuses a file it cannot parse. Hardening case 6 copies the tree, plants the pack, and requires exit 1 naming `packs/public/probe-pack/refusals.json`; reverting the catch reds it. 40 hardening checks, self-check clean.
 
+## Round 63 - the harness that counts itself never compared the count
+
+`test/hardening.mjs` prints `${checks} hardening check(s) honest` and exits 0 on fails only. Wrapped one `check(` in `if (false)`: 39 checks, exit 0, battery green - the meta-silent-pass. A static call-site count is defeated by the same diff (the site disappears from the scan), so the floor is a constant (`MIN_CHECKS = 40`) refused in both directions: 39 ran refuses by name, and a new check without a raised floor refuses too. Probed both.
+

@@ -414,6 +414,18 @@ try {
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
 }
 
+// The harness must not be able to do less quietly: a check inside a guard that
+// stops being true reports nothing, the suite prints a smaller number, and the
+// battery is green - the defect class this file exists to catch. The floor is a
+// constant on purpose. Counting call sites in this file cannot work, since the
+// diff that stops a check from running also removes its call site from the scan;
+// raising MIN_CHECKS is the deliberate edit a new check comes with.
+const MIN_CHECKS = 40;
+if (checks !== MIN_CHECKS) {
+  console.error(`\n  REFUSED: ${checks} hardening check(s) ran, this suite carries ${MIN_CHECKS} - a check that stopped running is a silent pass, and a check added without raising MIN_CHECKS leaves the floor behind the suite.`);
+  process.exit(1);
+}
+
 if (fails.length) {
   console.error(`\n  REFUSED: ${fails.length} of ${checks} hardening check(s) failed.`);
   process.exit(1);
