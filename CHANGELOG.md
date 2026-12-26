@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: a refusal could cite a section the spec does not have
+
+Every code in `spec/refusals.json` carries a `section` field, and that field is copied into two generated tables (the spec's section 7 table and `docs/refusals.md`). Nothing compared it with the document: the tables regenerate from the same JSON, so a code edited to cite section 15 regenerated cleanly and named a heading that does not exist. `scripts/check-vocabulary.mjs` now reads the `## N.` headings out of `spec/SPEC.md` and refuses a code that points at any other number. Probed: `undeclared-family -> 15` fails with the code and the number named.
+
 ### Fixed: the route check read one direction
 
 The content battery compared `site.config.js` routes to `web/src/pages/routes.jsx` and required a page component for every route. It never read the other way, so a page added to the router alone shipped with no prerendered HTML, no sitemap row and no per-page description while the check kept passing. Both directions are compared now, and every route must carry a title and a description. Probed: a `/ghost` page in `routes.jsx` fails with the path named.
