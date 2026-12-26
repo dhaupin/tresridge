@@ -10,6 +10,12 @@ All notable changes to this project are documented here. The format is based on
 
 Every code in `spec/refusals.json` carries a `section` field, and that field is copied into two generated tables (the spec's section 7 table and `docs/refusals.md`). Nothing compared it with the document: the tables regenerate from the same JSON, so a code edited to cite section 15 regenerated cleanly and named a heading that does not exist. `scripts/check-vocabulary.mjs` now reads the `## N.` headings out of `spec/SPEC.md` and refuses a code that points at any other number. Probed: `undeclared-family -> 15` fails with the code and the number named.
 
+### Fixed: a docs page that publishes nothing
+
+`docs/spec.md` emptied to zero bytes passed every gate. `sync:check` only manages the shared column (`why`/`what`/`how`), so it reports "all derived surfaces current" with the page blank; the link walk finds no broken link in a page that carries no links; the docs build renders an empty page without a word of complaint. The nav gates prove a page exists, never that it says anything.
+
+The content battery now reads every page in `docs/`: a permalink, a description, one H1 that is the frontmatter title, and at least 100 words of body (the shortest page here carries 421). Probed: the emptied page fails on the permalink, the description and the body; a retitled H1 fails by name. 67 -> 206 content checks, because the byte rules and the page rules run per file.
+
 ### Fixed: the route check read one direction
 
 The content battery compared `site.config.js` routes to `web/src/pages/routes.jsx` and required a page component for every route. It never read the other way, so a page added to the router alone shipped with no prerendered HTML, no sitemap row and no per-page description while the check kept passing. Both directions are compared now, and every route must carry a title and a description. Probed: a `/ghost` page in `routes.jsx` fails with the path named.
