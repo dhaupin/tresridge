@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: a pack code could cite a section nobody wrote
+
+The pack vocabulary under `packs/` carries the same `section` field as `spec/refusals.json`, and the section gate added last round read only the core file. `packs/public/godot-shapes/refusals.json` edited to cite `not-a-section` passed the whole battery. A pack code now names either a numbered section of the spec or the literal `profile`; the scan walks `packs/public` and `packs/local`, refuses an empty vocabulary, and refuses to pass when it reads no pack at all.
+
 ### Fixed: a refusal could cite a section the spec does not have
 
 Every code in `spec/refusals.json` carries a `section` field, and that field is copied into two generated tables (the spec's section 7 table and `docs/refusals.md`). Nothing compared it with the document: the tables regenerate from the same JSON, so a code edited to cite section 15 regenerated cleanly and named a heading that does not exist. `scripts/check-vocabulary.mjs` now reads the `## N.` headings out of `spec/SPEC.md` and refuses a code that points at any other number. Probed: `undeclared-family -> 15` fails with the code and the number named.

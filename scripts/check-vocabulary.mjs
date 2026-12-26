@@ -18,7 +18,7 @@
  * Default: check only (exit 1 on drift).
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RULES, BASELINE_CODES } from '../src/rules.mjs';
@@ -57,6 +57,29 @@ const specHeadings = new Set([...readFileSync(join(ROOT, 'spec', 'SPEC.md'), 'ut
 if (specHeadings.size < 10) problems.push(`read ${specHeadings.size} SPEC heading(s) - the scan found almost nothing`);
 const misaimed = vocab.codes.filter((c) => !specHeadings.has(String(c.section)));
 if (misaimed.length) problems.push(`cites a SPEC section the document does not carry: ${misaimed.map((c) => `${c.code} -> ${c.section}`).join(', ')}`);
+
+// A pack's vocabulary carries the same field, and nothing read it: the packs
+// under this repo's contract root ship their own `refusals.json`, and a code
+// pointed at `not-a-section` passed the whole battery. A pack code names either
+// a numbered section of the spec or the literal `profile` (its law is a profile
+// page, not the grammar).
+const packVocabs = [];
+for (const dir of ['public', 'local']) {
+  let names = [];
+  try { names = readdirSync(join(ROOT, 'packs', dir)); } catch { continue; }
+  for (const name of names) {
+    try { packVocabs.push([`packs/${dir}/${name}/refusals.json`, JSON.parse(readFileSync(join(ROOT, 'packs', dir, name, 'refusals.json'), 'utf8'))]); } catch { /* a pack without a vocabulary declares nothing */ }
+  }
+}
+if (!packVocabs.length) problems.push('read no pack vocabulary - the packs scan found almost nothing');
+for (const [rel, packVocab] of packVocabs) {
+  const codes = packVocab.codes || [];
+  if (!codes.length) problems.push(`${rel}: declares no codes`);
+  for (const c of codes) {
+    if (c.section === 'profile') continue;
+    if (!specHeadings.has(String(c.section))) problems.push(`${rel}: ${c.code} cites ${JSON.stringify(c.section)}, which is neither a SPEC heading nor \`profile\``);
+  }
+}
 
 // The SPEC section 7 table must be the vocabulary, verbatim.
 const specPath = join(ROOT, 'spec', 'SPEC.md');
