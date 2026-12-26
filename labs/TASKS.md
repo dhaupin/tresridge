@@ -628,4 +628,11 @@ tresridge's content battery required a page component for every config route and
 ## Round 52 - a refusal could cite a section the spec does not have
 
 `spec/refusals.json` carries a `section` per code, copied into the spec's section 7 table and `docs/refusals.md`. Both regenerate from the JSON, so nothing compared the number with the headings in `spec/SPEC.md`: section 15 rendered in two tables with every gate green. `check-vocabulary.mjs` now reads the `## N.` headings (with a scan floor of 10) and refuses a code citing any other number. Probed by hand: `undeclared-family -> 15` rc=1. `npm test` clean.
+## Round 53 - a docs page that publishes nothing
+
+Emptied `docs/spec.md` to zero bytes: `npm test` clean, `sync:check` PASS, doctor PASS. Nothing in the tier read the page's body - sync manages three shared pages, the link walk needs links to fail, the build renders blank happily. Same walk found the byte class: a BOM on any page passed too (Jekyll then misses the frontmatter and prints `title:` as text), as did CRLF and a latin-1 byte. Added per-page rules (permalink, description, H1 == title, >= 100 words) and per-file byte rules (no BOM, no CRLF, valid UTF-8) to the content battery; 67 -> 206 checks. Probed each.
+
+## Round 54 - a pack code could cite a section nobody wrote
+
+Last round's section gate read `spec/refusals.json` only; the packs carry the same field. `packs/public/godot-shapes/refusals.json` set to `not-a-section`: `npm test` clean. `check-vocabulary.mjs` now walks `packs/public` and `packs/local`, refuses a section that is neither a SPEC heading nor `profile`, refuses an empty vocabulary, and refuses to pass when it finds no pack at all. Probed by hand: rc=1 naming the file and the code. Same hole existed in backstruct's own pack (its own fix, separate PR).
 

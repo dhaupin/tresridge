@@ -142,6 +142,39 @@ for (const sheet of ['web/src/styles.css', 'web/src/content.css', 'web/src/theme
   check('every internal link lands on a page this site publishes', broken.length === 0, broken.join(', '));
 }
 
+// -- the bytes a markdown page has to be, before any rule about its words
+// A BOM or a CRLF in a page is invisible in every editor: Jekyll reads the BOM
+// as content and misses the frontmatter, so the page loses its layout and nav
+// and prints `title:` as body text. Nothing here compared bytes at all.
+const markdown = [
+  ...readdirSync(join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`),
+  ...PAGES.map((page) => `web/src/shared/${page}.md`),
+  'spec/SPEC.md'
+];
+check('the byte walk found the pages', markdown.length >= 10, `read ${markdown.length}`);
+for (const rel of markdown) {
+  const bytes = readFileSync(join(ROOT, rel));
+  check(`${rel}: no byte-order mark`, !(bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf), rel);
+  check(`${rel}: no CRLF`, !bytes.toString('latin1').includes('\r\n'), rel);
+  check(`${rel}: valid UTF-8`, Buffer.from(bytes.toString('utf8'), 'utf8').equals(bytes), rel);
+}
+
+// -- a page that publishes has something on it
+// `docs/spec.md` emptied to zero bytes passed every gate: sync:check only
+// manages the shared column, the link walk finds no broken link in a page with
+// no links, and the build renders an empty page without complaint. The nav
+// gates prove a page exists, never that it says anything.
+for (const rel of markdown) {
+  if (!rel.startsWith('docs/')) continue;
+  const { data: meta, body } = parseFrontmatter(read(rel));
+  check(`${rel}: has a permalink`, !!meta.permalink, rel);
+  check(`${rel}: has a description`, !!meta.description, rel);
+  const headings = [...body.matchAll(/^# (.+)$/gm)].map((m) => m[1].trim());
+  check(`${rel}: opens with one H1`, headings[0] === meta.title, `H1 ${JSON.stringify(headings[0])} vs title ${JSON.stringify(meta.title)}`);
+  const words = body.split(/\s+/).filter(Boolean).length;
+  check(`${rel}: carries a body`, words >= 100, `${words} word(s) after the frontmatter`);
+}
+
 // -- the tier CI runs is the tier a contributor runs
 // `site:check` called `coreforge check` and CI calls `site:check`, so the 11
 // opt-in gates ran in no lane at all - ACTION PINS among them, the gate that

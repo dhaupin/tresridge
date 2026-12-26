@@ -6,9 +6,19 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: a pack code could cite a section nobody wrote
+
+The pack vocabulary under `packs/` carries the same `section` field as `spec/refusals.json`, and the section gate added last round read only the core file. `packs/public/godot-shapes/refusals.json` edited to cite `not-a-section` passed the whole battery. A pack code now names either a numbered section of the spec or the literal `profile`; the scan walks `packs/public` and `packs/local`, refuses an empty vocabulary, and refuses to pass when it reads no pack at all.
+
 ### Fixed: a refusal could cite a section the spec does not have
 
 Every code in `spec/refusals.json` carries a `section` field, and that field is copied into two generated tables (the spec's section 7 table and `docs/refusals.md`). Nothing compared it with the document: the tables regenerate from the same JSON, so a code edited to cite section 15 regenerated cleanly and named a heading that does not exist. `scripts/check-vocabulary.mjs` now reads the `## N.` headings out of `spec/SPEC.md` and refuses a code that points at any other number. Probed: `undeclared-family -> 15` fails with the code and the number named.
+
+### Fixed: a docs page that publishes nothing
+
+`docs/spec.md` emptied to zero bytes passed every gate. `sync:check` only manages the shared column (`why`/`what`/`how`), so it reports "all derived surfaces current" with the page blank; the link walk finds no broken link in a page that carries no links; the docs build renders an empty page without a word of complaint. The nav gates prove a page exists, never that it says anything.
+
+The content battery now reads every page in `docs/`: a permalink, a description, one H1 that is the frontmatter title, and at least 100 words of body (the shortest page here carries 421). Probed: the emptied page fails on the permalink, the description and the body; a retitled H1 fails by name. 67 -> 206 content checks, because the byte rules and the page rules run per file.
 
 ### Fixed: the route check read one direction
 
