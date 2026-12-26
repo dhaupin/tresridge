@@ -50,6 +50,14 @@ if (undocumented.length) problems.push(`in the registry but NOT in spec/refusals
 if (unimplemented.length) problems.push(`in spec/refusals.json but NOT in the registry: ${unimplemented.join(', ')}`);
 if (unproven.length) problems.push(`in the vocabulary but NEVER exercised by the battery: ${unproven.join(', ')}`);
 
+// The `section` field is copied into two generated tables but was never checked
+// against the document it points at, so a code edited to cite section 15 names a
+// heading that does not exist while both tables regenerate and every gate passes.
+const specHeadings = new Set([...readFileSync(join(ROOT, 'spec', 'SPEC.md'), 'utf8').matchAll(/^## (\d+)\./gm)].map((m) => m[1]));
+if (specHeadings.size < 10) problems.push(`read ${specHeadings.size} SPEC heading(s) - the scan found almost nothing`);
+const misaimed = vocab.codes.filter((c) => !specHeadings.has(String(c.section)));
+if (misaimed.length) problems.push(`cites a SPEC section the document does not carry: ${misaimed.map((c) => `${c.code} -> ${c.section}`).join(', ')}`);
+
 // The SPEC section 7 table must be the vocabulary, verbatim.
 const specPath = join(ROOT, 'spec', 'SPEC.md');
 const spec = readFileSync(specPath, 'utf8');
