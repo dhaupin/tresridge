@@ -107,6 +107,7 @@ const VALUE_FLAGS = new Set(['--decl', '--rules', '--reader', '--packs', '--out'
 function checkFlags(command) {
   const allowed = COMMAND_FLAGS[command];
   if (!allowed) return;
+  const stated = new Map();
   for (let i = 2; i < argv.length; i += 1) {
     const token = argv[i];
     if (!token.startsWith('-')) continue;
@@ -127,6 +128,13 @@ function checkFlags(command) {
       // reader of these flags treats "" as "not given": `--decl ""` ran against
       // the default declaration, which is a verdict over a file nobody named.
       if (next === '') fail('flag-value-missing', `${token} needs a value, and "" is not one - an empty value is an unset variable, not a request`);
+      // `flag()` reads the first occurrence, so `--decl a --decl b` judged `a`
+      // and never read `b` - the run that reads as "both" is "only the first
+      // one", at exit 0. One flag carries one value; a switch may repeat.
+      if (stated.has(token)) {
+        fail('usage', `${token} is given twice (${JSON.stringify(stated.get(token))} and ${JSON.stringify(next)}) - one flag carries one value, and a run that took the first judged only that`);
+      }
+      stated.set(token, next);
       i += 1;
     }
   }

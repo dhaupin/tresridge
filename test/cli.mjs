@@ -459,6 +459,15 @@ try {
     const eq = cli(['lint', d, '--decl=relations.json']);
     expectCode('the = spelling is a usage error', eq, 2);
     check('the = spelling is explained', /--decl takes its value as `--decl <value>`, not `--decl=<value>`/.test(eq.err), eq.err.trim());
+    // A value flag stated twice judged the first and never read the second:
+    // `--decl a --decl b` reported a clean corpus for `a`, at exit 0.
+    const declPath = join(d, 'relations.json');
+    const dup = cli(['lint', d, '--decl', declPath, '--decl', declPath]);
+    expectCode('a value flag given twice is a usage error', dup, 2);
+    check('the repeated flag is named with both values', /--decl is given twice \("[^"]*relations\.json" and "[^"]*relations\.json"\) - one flag carries one value/.test(dup.err), dup.err.trim());
+    check('the repeated flag yields no verdict', !/violation\(s\)/.test(dup.out), dup.out.trim());
+    const twiceSwitch = cli(['lint', d, '--json', '--json']);
+    expectCode('a switch may repeat', twiceSwitch, 0);
     // `lint --help` used to take the flag as the tree and answer tree-not-found.
     const help = cli(['lint', '--help']);
     expectCode('--help after a verb exits 0', help, 0);

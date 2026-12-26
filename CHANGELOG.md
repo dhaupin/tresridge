@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed: a value flag stated twice judged the first
+
+`flag()` reads the first occurrence of a flag in `argv`, so `tresridge lint tree --decl a.json --decl b.json` judged `a.json` and never read `b.json` - the run that reads as "both" printed one clean verdict, at exit 0, with nothing said about the second file. The duplicate-key defect the reader and the declaration loader refuse in their own JSON, spelled on the command line. A value flag given a second value is a usage error naming both (`usage: --decl is given twice ("a.json" and "b.json")`), exit 2, no verdict printed; a switch may still repeat.
+
+
 ### Fixed: a pack code could cite a section nobody wrote
 
 The pack vocabulary under `packs/` carries the same `section` field as `spec/refusals.json`, and the section gate added last round read only the core file. `packs/public/godot-shapes/refusals.json` edited to cite `not-a-section` passed the whole battery. A pack code now names either a numbered section of the spec or the literal `profile`; the scan walks `packs/public` and `packs/local`, refuses an empty vocabulary, and refuses to pass when it reads no pack at all.
