@@ -636,3 +636,7 @@ Emptied `docs/spec.md` to zero bytes: `npm test` clean, `sync:check` PASS, docto
 
 Last round's section gate read `spec/refusals.json` only; the packs carry the same field. `packs/public/godot-shapes/refusals.json` set to `not-a-section`: `npm test` clean. `check-vocabulary.mjs` now walks `packs/public` and `packs/local`, refuses a section that is neither a SPEC heading nor `profile`, refuses an empty vocabulary, and refuses to pass when it finds no pack at all. Probed by hand: rc=1 naming the file and the code. Same hole existed in backstruct's own pack (its own fix, separate PR).
 
+## Round 60 - a pack vocabulary that would not parse went unjudged
+
+Planted a second pack under `packs/public/` with `refusals.json` = `{ "codes": [ `: `check-vocabulary.mjs` printed `vocabulary consistent: 15 codes` and exited 0, because the parse sat inside a catch whose comment ("a pack without a vocabulary declares nothing") described a different case. Only a count floor noticed, and one good pack satisfied it. The scan now filters to directories (`.gitkeep` had been producing an `ENOTDIR` problem the old catch hid), names a file it cannot read, and refuses a file it cannot parse. Hardening case 6 copies the tree, plants the pack, and requires exit 1 naming `packs/public/probe-pack/refusals.json`; reverting the catch reds it. 40 hardening checks, self-check clean.
+

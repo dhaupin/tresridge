@@ -21,7 +21,7 @@
 // CLI, because the exit code IS the contract (SPEC section 8).
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, cpSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -380,6 +380,35 @@ try {
     expectCode('lint-packs works from an unrelated cwd', r, 0);
     check('lint-packs found the shipped packs from an unrelated cwd',
       /1 pack\(s\) checked/.test(r.out), (r.out || r.err).trim().split('\n')[0]);
+  }
+  // -------------------------------------------------------------------------
+  // 6. ROOT-SCAN - a gate that reads the shipped tree swallowed its own parser
+  // -------------------------------------------------------------------------
+  {
+    // The pack vocabulary scan loaded each `refusals.json` inside `try { ... }
+    // catch { /* declares nothing *\/ }`. A pack whose vocabulary was there and
+    // malformed left every code in it unjudged, and the only thing that noticed
+    // was a floor on how many vocabularies were read - which a second pack
+    // satisfied. Judged on a copy of the real tree with a second pack planted.
+    const copy = mkdtempSync(join(tmpdir(), 'tresridge-scan-'));
+    dirs.push(copy);
+    cpSync(ROOT, copy, {
+      recursive: true,
+      filter: (src) => !/[\\/](node_modules|\.git|_site)([\\/]|$)/.test(src),
+    });
+    const planted = join(copy, 'packs', 'public', 'probe-pack');
+    mkdirSync(planted, { recursive: true });
+    writeFileSync(join(planted, 'refusals.json'), '{ "codes": [ ');
+    let r;
+    try {
+      const out = execFileSync(process.execPath, [join(copy, 'scripts', 'check-vocabulary.mjs')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+      r = { code: 0, out, err: '' };
+    } catch (e) {
+      r = { code: e.status, out: e.stdout || '', err: e.stderr || '' };
+    }
+    expectCode('a malformed pack vocabulary refuses the drift gate', r, 1);
+    check('the refusal names the vocabulary that would not parse',
+      /packs\/public\/probe-pack\/refusals\.json: is not JSON/.test(r.out + r.err), (r.out || r.err).trim().split('\n')[0]);
   }
 } finally {
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
