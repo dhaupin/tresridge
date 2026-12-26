@@ -465,6 +465,7 @@ under exit 2, beside a module that fails to load. It was reported as a finding.
   instead of a fake violation row.
 
 ### Fixed
+- **A pack vocabulary that would not parse went unjudged.** The packs scan in `scripts/check-vocabulary.mjs` loaded each `refusals.json` inside `try { packVocabs.push(...) } catch { /* a pack without a vocabulary declares nothing */ }`, so a pack whose file was there and malformed was treated exactly like a pack that ships none: its codes were never checked against the SPEC headings, and with any second pack present the count floor was satisfied and the gate printed `vocabulary consistent`. Probed by planting `packs/public/probe-pack/refusals.json` as `{ "codes": [ ` - exit 0, 15 codes judged. The scan now reads directories only (`packs/public/.gitkeep` is not a pack, and no longer a spurious `ENOTDIR` problem), names a vocabulary it cannot read, and refuses one it cannot parse by file and message; `test/hardening.mjs` copies the real tree, plants that pack, and requires exit 1 naming the file.
 
 - **`--json` no longer loses its tail on a pipe.** `process.exit()` does not wait for a
   pipe, and a pipe is how a host reads this tool: a verdict over ~146KB arrived cut off
