@@ -66,9 +66,17 @@ if (misaimed.length) problems.push(`cites a SPEC section the document does not c
 const packVocabs = [];
 for (const dir of ['public', 'local']) {
   let names = [];
-  try { names = readdirSync(join(ROOT, 'packs', dir)); } catch { continue; }
+  try { names = readdirSync(join(ROOT, 'packs', dir), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { continue; }
   for (const name of names) {
-    try { packVocabs.push([`packs/${dir}/${name}/refusals.json`, JSON.parse(readFileSync(join(ROOT, 'packs', dir, name, 'refusals.json'), 'utf8'))]); } catch { /* a pack without a vocabulary declares nothing */ }
+    const rel = `packs/${dir}/${name}/refusals.json`;
+    const file = join(ROOT, 'packs', dir, name, 'refusals.json');
+    // A pack with no vocabulary file declares nothing; a vocabulary file that is
+    // there and will not parse declares nothing too, but by accident - and the
+    // one-line catch that also covered it left the whole pack unjudged.
+    let raw;
+    try { raw = readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') continue; problems.push(`${rel}: cannot be read (${e.code ?? e.message}) - its codes go unjudged`); continue; }
+    try { packVocabs.push([rel, JSON.parse(raw)]); }
+    catch (e) { problems.push(`${rel}: is not JSON (${e.message}) - every code in it goes unjudged`); }
   }
 }
 if (!packVocabs.length) problems.push('read no pack vocabulary - the packs scan found almost nothing');
