@@ -648,3 +648,28 @@ Planted a second pack under `packs/public/` with `refusals.json` = `{ "codes": [
 ## Round 65 - a value flag stated twice judged the first
 
 `flag()` reads the first occurrence in `argv`. `tresridge lint tree --decl a.json --decl b.json` judged `a.json` and never read `b.json`: one clean verdict, exit 0, nothing said about the second file - and with `--out`/`--against`/`--rules`/`--reader` the same shape means a graph written or compared against a file the caller did not mean. This is the duplicate-key defect the reader and the declaration loader refuse in their own JSON, spelled on the command line. `checkFlags` now tracks value flags and refuses a second value by name (`--decl is given twice (".../relations.json" and ".../relations.json") - one flag carries one value, and a run that took the first judged only that`), exit 2, no verdict printed; a switch (`--json`, `--all`, `--deep`) may repeat. Three CLI checks added (exit, both values named, no verdict), 367 -> 371 honest; probed by mutation - disabling the guard reds all three, including `exit 0, want 2` on a valid tree. `docs/cli.md` says so. `npm test`, `npm run check` (50 gates, 2 skipped), `sync:check` all clean.
+
+## Round 66 - every refusal a test would miss if it stopped
+
+`vocab:check` proves each of the fifteen codes has a rule and a matrix row, and the board
+has been green for rounds. It proves nothing about the assertions: one can read an exit
+code another finding supplies, a count, or a verdict line and go on passing with the code
+it names silenced. `scripts/mutation-sweep.mjs` copies the tree, silences ONE code in the
+copy (`src/lint.mjs` for the fourteen tree and declaration codes, `fail()` for the two
+root refusals the guard raises before a record is read), and requires the battery to
+fail. The unmutated copy is the control: it has to be green or the board means nothing,
+and both patched sites are asserted, so a moved anchor refuses instead of mutating
+nothing.
+
+First board: **15 codes, each silenced and noticed**, each caught at the refusal matrix
+(the step that runs the real lint over every fixture and diffs the expected verdict). That
+is the outcome worth recording: the matrix is load-bearing, not a document that happens
+to agree.
+
+Two degenerate paths probed on the way and left as they are, both documented rather than
+silent: `lint-packs` over a directory that holds no pack prints `0 pack(s) checked` and
+exits 0 (docs/cli.md says an empty `--packs` root is *answered*, with `loaded`/`skipped`/
+`notPacks` in the data, not refused), and a declaration that declares nothing over a tree
+with references is five `undeclared` findings at exit 1, not a vacuous pass.
+
+Battery: 15 codes swept, PASS; `npm test` unchanged and green.

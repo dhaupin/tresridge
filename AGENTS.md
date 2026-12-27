@@ -61,6 +61,12 @@ family membership: the rig is `coreforge`, the tool is ours.
   by `scripts/check-vocabulary.mjs` - it refuses an undocumented refusal, a promise
   with no check, an unproven refusal, or a section 7 table that drifted. Never add a
   refusal by editing the spec table: edit the vocabulary, then `vocab:write`.
+- **A check that cannot fail is not a check.** `npm run test:mutation` silences one
+  refusal code at a time in a copy of the tree and requires the battery to notice
+  (`scripts/mutation-sweep.mjs`). `vocab:check` proves a code fires; the sweep proves a
+  test would miss it when it stops - a fixture plus an assertion that reads something
+  beside it (an exit code another finding supplies, a count, a verdict line) passes
+  both ways. Run it before a merge that touches `src/rules.mjs` or `bin/cli.mjs`.
 - **Hosts extend by adding rules, never by forking.** `--rules <module>` (or
   `opts.extraRules`) for a one-off module, `--packs <dir>` (or `opts.packs`) for a
   packstruct pack. A host rule may not invent a code (it MUST be in the vocabulary it
