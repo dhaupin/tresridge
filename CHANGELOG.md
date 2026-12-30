@@ -6,6 +6,34 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Docs: the reader seam is one record per file, and a table should export
+
+A host integration (`@creadev.org/tasks` in appstruct) keeps its records in a markdown
+table and answered `walk` with virtual paths; the run stopped at `walk() named ... which
+does not exist`. The refusal is right - a path that is not a path turns every read after
+it into a guess - but the README never said the refusal was the shape of the seam rather
+than a mistake to work around.
+
+The reader section now says both: one record is one file, and a host with many records in
+one file should export one record per file from its source of truth, declare the edges,
+and gate the generator with a `--check` so the copy cannot drift from the rows it came
+from. A reader that returned one record per *container* would lint containers, not
+records. No code changed.
+
+### Added: every refusal is proven to be missed when it is silenced
+
+`vocab:check` proves each code in the vocabulary has a rule and a fixture row. That is a
+claim about the registry, not about the tests: an assertion can pass on an exit code
+another finding supplies, on a count, or on a verdict line, and go on passing with the
+code it names silenced. `npm run test:mutation` (`scripts/mutation-sweep.mjs`) copies the
+tree, silences ONE code at a time in the copy - `src/lint.mjs` for the fourteen tree and
+declaration codes, `fail()` in `bin/cli.mjs` for the root refusals the tree guard raises
+before a record is read - and requires the battery to fail. An unmutated copy must be
+green first, or the board means nothing; the anchors it rewrites are asserted, so a moved
+site refuses instead of mutating nothing. The first board: **15 codes, each silenced and
+noticed**. It is not in `check:tool` (fifteen battery runs), which is why it is a script
+to run before a merge rather than a gate on every push.
+
 ### Fixed: a value flag stated twice judged the first
 
 `flag()` reads the first occurrence of a flag in `argv`, so `tresridge lint tree --decl a.json --decl b.json` judged `a.json` and never read `b.json` - the run that reads as "both" printed one clean verdict, at exit 0, with nothing said about the second file. The duplicate-key defect the reader and the declaration loader refuse in their own JSON, spelled on the command line. A value flag given a second value is a usage error naming both (`usage: --decl is given twice ("a.json" and "b.json")`), exit 2, no verdict printed; a switch may still repeat.

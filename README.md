@@ -163,6 +163,15 @@ was owed. A `parse` that **throws** is a record that cannot be read - it is repo
 `unparseable-record` against that file, and a reader that throws for every record is
 refused once, naming the reader rather than the tree.
 
+**One record is one file.** What `walk` returns must be a path that is there: a virtual
+path for a row inside a bigger file is refused (`walk() named ... which does not exist`),
+and that is the right refusal, because a path that is not a path turns every read after it
+into a guess. So a host that keeps many records in one file - a markdown table, a wiki
+page, one JSON document - cannot answer this seam honestly. Export it instead: write one
+record per file from the source of truth, declare the edges, and lint the export, with a
+`--check` on the generator so the copy cannot drift from the rows it came from. A reader
+that returned one record per *container* would lint containers, not records.
+
 An edge field is a top-level field or ONE dict level (`entries` or `entries[].item_id`).
 A deeper path is refused by name: it used to fall through to the outer field and judge
 every quoted string inside it.
