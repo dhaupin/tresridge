@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Docs: the reader seam is one record per file, and a table should export
+
+A host integration (`@creadev.org/tasks` in appstruct) keeps its records in a markdown
+table and answered `walk` with virtual paths; the run stopped at `walk() named ... which
+does not exist`. The refusal is right - a path that is not a path turns every read after
+it into a guess - but the README never said the refusal was the shape of the seam rather
+than a mistake to work around.
+
+The reader section now says both: one record is one file, and a host with many records in
+one file should export one record per file from its source of truth, declare the edges,
+and gate the generator with a `--check` so the copy cannot drift from the rows it came
+from. A reader that returned one record per *container* would lint containers, not
+records. No code changed.
+
 ### Added: every refusal is proven to be missed when it is silenced
 
 `vocab:check` proves each code in the vocabulary has a rule and a fixture row. That is a
